@@ -271,24 +271,45 @@ input[type="range"] { flex: 1; min-height: 34px; accent-color: var(--chaser-colo
 
 /* live match tracker */
 .live-stage {
-  grid-template-columns: minmax(0, 1.45fr) minmax(390px, 1fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
 }
 @media (max-width: 1020px) {
   .live-stage { grid-template-columns: 1fr; }
 }
+.live-stats-section {
+  margin-top: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+.live-stats-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
 .live-stats-heading {
-  margin-bottom: 10px;
+  margin: 0;
 }
 .live-stat-groups {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+@media (max-width: 900px) {
+  .live-stat-groups { grid-template-columns: 1fr; }
 }
 .live-stat-card {
   background: var(--pitch);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 10px 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
 }
 .live-stat-head {
   font-family: var(--display);

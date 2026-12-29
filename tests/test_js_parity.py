@@ -95,34 +95,3 @@ def test_bowling_quota_regression_excludes_pure_batters():
     assert res["bowl_rem_econ"] == pytest.approx(expected_econ, abs=1e-6)
     assert res["best_bowler_overs_left"] == pytest.approx(6.0, abs=1e-6)
 
-
-def test_explorer_feature_map_reproduces_exported_test_probabilities():
-    site = json.loads(SITE_DATA_PATH.read_text(encoding="utf-8"))
-    dls = site["whatif"]["dls_params"]
-    default_par = site["whatif"]["default_recent_par"]
-    sample_matches = site["matches"][:5]
-
-    payload = {
-        "matches": sample_matches,
-        "spec": site["whatif"],
-        "dls": dls,
-        "defaultPar": default_par,
-    }
-    node_code = (
-        "const fs = require('fs');"
-        "const inf = require('./site/inference.js');"
-        "const p = JSON.parse(fs.readFileSync(0, 'utf8'));"
-        "const errs = [];"
-        "for (const m of p.matches) {"
-        "  for (const ov of m.overs) {"
-        "    const fm = inf.buildExplorerFeatureMap(m, ov, p.dls, p.defaultPar);"
-        "    const out = inf.evalLinearModel(fm, p.spec);"
-        "    errs.push(Math.abs(out.p - ov[3]));"
-        "  }"
-        "}"
-        "console.log(JSON.stringify({ maxErr: Math.max(...errs), count: errs.length }));"
-    )
-    res = json.loads(_run_node(node_code, payload))
-    # Exported overs are rounded to 4 decimals (0.0001) and venue_par rounded to 2 decimals -> max error < 5e-4
-    assert res["count"] > 50
-    assert res["maxErr"] < 1e-3, f"Explorer attribution probability mismatch: maxErr={res['maxErr']}"

@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
 
-from .constants import ALL_FEATURES
+from .constants import ALL_FEATURES, FEATURE_GROUPS
+from .dls import evaluate_dls_resources, fit_dls_curve
 from .evaluate import row_log_loss
 from .models import fit_model_with_weights, make_logreg, recency_weights
 
@@ -294,6 +295,171 @@ def export_site_data(
         "drop_importance": drop_imp,
         "whatif": whatif,
         "matches": matches,
+    }
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(site, separators=(",", ":")), encoding="utf-8")
+    return site
+
+
+def export_production_site_data(
+    features_all_df: pd.DataFrame,
+    first_innings_df: pd.DataFrame,
+    player_profiles: dict,
+    c_val: float = 0.1,
+    recency_decay: float = 0.08,
+    out_path: Path = Path("site/data/site_data.json"),
+) -> dict:
+    """Train final 11-feature and 39-feature models on ALL available seasons (2008-2026)
+    and export a compact production site_data.json for IPL 2027."""
+    full = features_all_df.copy()
+    max_season = int(full["season"].max())
+
+    # Fit count-weighted empirical DLS curve on ALL available first-innings data
+    dls_params = fit_dls_curve(first_innings_df, fit_before_season=max_season + 1)
+    full["dls_resources"] = evaluate_dls_resources(
+        full["balls_left"].to_numpy(),
+        full["wickets_lost"].to_numpy(),
+        dls_params,
+    )
+    full["par_score_diff"] = full["runs_so_far"] - full["target"] * (1.0 - full["dls_resources"] / 100.0)
+
+    yf = full["chasing_team_won"].to_numpy()
+    w_full = recency_weights(full["season"].to_numpy(), decay=recency_decay)
+
+    feats_11 = FEATURE_GROUPS["core"] + FEATURE_GROUPS["derived"]
+    lr = make_logreg(feats_11, C=c_val)
+    fit_model_with_weights(lr, full[feats_11], yf, w_full)
+    sc = lr.named_steps["pre"].named_transformers_["num"].named_steps["scale"]
+    clf = lr.named_steps["clf"]
+
+    # Verify < 1e-6 parity between manual logit math and scikit-learn
+    z_mat = (full[feats_11].fillna(full[feats_11].median()).to_numpy() - sc.mean_) / sc.scale_
+    p_manual = 1.0 / (1.0 + np.exp(-(z_mat @ clf.coef_[0] + clf.intercept_[0])))
+    p_sk = lr.predict_proba(full[feats_11])[:, 1]
+    max_diff = float(np.abs(p_manual - p_sk).max())
+    assert max_diff < 1e-6, f"11-feature manual logit parity check failed: max_diff={max_diff}"
+
+    # Full 39-feature live predictor model on ALL seasons
+    lr_all = make_logreg(ALL_FEATURES, C=c_val)
+    fit_model_with_weights(lr_all, full[ALL_FEATURES], yf, w_full)
+    sc_all = lr_all.named_steps["pre"].named_transformers_["num"].named_steps["scale"]
+    clf_all = lr_all.named_steps["clf"]
+
+    z_all = (full[ALL_FEATURES].fillna(full[ALL_FEATURES].median()).to_numpy() - sc_all.mean_) / sc_all.scale_
+    p_all_manual = 1.0 / (1.0 + np.exp(-(z_all @ clf_all.coef_[0] + clf_all.intercept_[0])))
+    p_all_sk = lr_all.predict_proba(full[ALL_FEATURES])[:, 1]
+    assert float(np.abs(p_all_manual - p_all_sk).max()) < 1e-6, "39-feature manual parity check failed"
+
+    rule_f = full["run_rate_diff"].to_numpy() <= 0
+    p_win_f, p_lose_f = round(float(yf[rule_f].mean()), 4), round(float(yf[~rule_f].mean()), 4)
+
+    # Latest serving context maps across all available seasons
+    mt = (
+        full.groupby("match_id")
+        .first()
+        .reset_index()
+        .sort_values(["date", "match_id"])
+        .reset_index(drop=True)
+    )
+    p0_all = float(mt["chasing_team_won"].mean())
+    recent_par_val = round(float(mt["target"].tail(30).mean()), 1)
+    venues_map = {
+        v: round(float((g["chasing_team_won"].sum() + 10.0 * p0_all) / (len(g) + 10.0)), 4)
+        for v, g in mt.groupby("venue_clean")
+    }
+    venues_par_map = {
+        v: round(float((g["target"].sum() + 8.0 * recent_par_val) / (len(g) + 8.0)), 1)
+        for v, g in mt.groupby("venue_clean")
+    }
+    hg = pd.concat(
+        [
+            mt[mt["chasing_team_home"] == 1].assign(team=lambda x: x["batting_team"], hw=lambda x: x["chasing_team_won"]),
+            mt[(mt["bowling_team_home"] == 1) & (mt["chasing_team_home"] != 1)].assign(
+                team=lambda x: x["bowling_team"], hw=lambda x: 1 - x["chasing_team_won"]
+            ),
+        ]
+    )
+    ph_all = float(hg["hw"].mean())
+    team_home_edge = {
+        t: round(float((g["hw"].sum() + 10.0 * ph_all) / (len(g) + 10.0) - ph_all), 4)
+        for t, g in hg.groupby("team")
+    }
+    team_home_venues = {t: g["venue_clean"].value_counts().index.tolist() for t, g in hg.groupby("team")}
+
+    team_recent_wins: Dict[str, int] = {}
+    for t in sorted(set(mt["batting_team"]) | set(mt["bowling_team"])):
+        sub = mt[(mt["batting_team"] == t) | (mt["bowling_team"] == t)].tail(5)
+        wins = np.where(sub["batting_team"] == t, sub["chasing_team_won"], 1 - sub["chasing_team_won"])
+        team_recent_wins[t] = int(wins.sum())
+
+    team_bowl_econ = {
+        t: round(float(g["bowl_rem_econ"].mean()), 3)
+        for t, g in full[full["season"] >= max_season - 2].groupby("bowling_team")
+    }
+    team_bowl_wkt = {
+        t: round(float(g["bowl_rem_wkt_rate"].mean()), 5)
+        for t, g in full[full["season"] >= max_season - 2].groupby("bowling_team")
+    }
+
+    whatif = {
+        "features": feats_11,
+        "mean": [float(x) for x in sc.mean_],
+        "scale": [float(x) for x in sc.scale_],
+        "coef": [float(x) for x in clf.coef_[0]],
+        "intercept": float(clf.intercept_[0]),
+        "settable": [f for f in feats_11 if f in BASE10],
+        "held_at_average": [f for f in feats_11 if f not in BASE10],
+        "same_as_final_model": True,
+        "target_range": [int(full["target"].quantile(0.01)), int(full["target"].max())],
+        "dls_params": dls_params,
+        "rule_probs": [p_lose_f, p_win_f],
+        "live_model": {
+            "features": ALL_FEATURES,
+            "mean": [float(x) for x in sc_all.mean_],
+            "scale": [float(x) for x in sc_all.scale_],
+            "coef": [float(x) for x in clf_all.coef_[0]],
+            "intercept": float(clf_all.intercept_[0]),
+        },
+        "venues": venues_map,
+        "venues_par": venues_par_map,
+        "team_home_edge": team_home_edge,
+        "team_home_venues": team_home_venues,
+        "team_recent_wins": team_recent_wins,
+        "team_bowl_econ": team_bowl_econ,
+        "team_bowl_wkt": team_bowl_wkt,
+        "default_season_avg_target": round(float(mt[mt["season"] == max_season]["target"].mean()), 1),
+        "default_recent_par": recent_par_val,
+    }
+    for k in [
+        "batters",
+        "batters_bpd",
+        "batters_avg",
+        "bowlers_econ",
+        "bowlers_wkt",
+        "bowlers_balls",
+        "league_prior_econ",
+        "league_prior_wkt",
+        "team_squads",
+        "rosters",
+        "bowl_rosters",
+    ]:
+        if k in player_profiles:
+            whatif[k] = player_profiles[k]
+
+    fm = full.groupby("match_id")["target"].first()
+    site = {
+        "meta": {
+            "season": 2027,
+            "model": "logreg",
+            "n_features": len(feats_11),
+            "n_live_features": len(ALL_FEATURES),
+            "fitted_seasons": [int(full["season"].min()), max_season],
+            "train_matches": int(full["match_id"].nunique()),
+            "train_rows": int(len(full)),
+            "mean_target_fit": round(float(fm.mean()), 2),
+            "parity_max_diff": max_diff,
+        },
+        "whatif": whatif,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(site, separators=(",", ":")), encoding="utf-8")

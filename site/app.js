@@ -57,7 +57,7 @@ function getMatchColors(chaser, bowler) {
 
 function initTheme() {
   let saved = null;
-  try { saved = localStorage.getItem("es335_theme"); } catch (_) {}
+  try { saved = localStorage.getItem("ipl_predictor_theme"); } catch (_) {}
   const initial = saved === "dark" || saved === "light" ? saved : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   applyTheme(initial, false);
   $("theme-toggle").addEventListener("click", () => {
@@ -66,7 +66,7 @@ function initTheme() {
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
     let curSaved = null;
-    try { curSaved = localStorage.getItem("es335_theme"); } catch (_) {}
+    try { curSaved = localStorage.getItem("ipl_predictor_theme"); } catch (_) {}
     if (!curSaved) applyTheme(e.matches ? "dark" : "light", false);
   });
 }
@@ -74,7 +74,7 @@ function initTheme() {
 function applyTheme(mode, persist) {
   document.documentElement.setAttribute("data-theme", mode);
   if (persist) {
-    try { localStorage.setItem("es335_theme", mode); } catch (_) {}
+    try { localStorage.setItem("ipl_predictor_theme", mode); } catch (_) {}
   }
   const dark = mode === "dark";
   const btn = $("theme-toggle");
@@ -84,10 +84,8 @@ function applyTheme(mode, persist) {
     btn.setAttribute("aria-label", labelText);
   }
   if (DATA) {
-    drawWorm();
-    drawState();
     refreshLiveUI();
-    drawResults();
+    drawWhatIf();
   }
 }
 
@@ -102,16 +100,8 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const pct = (p) => (p < 0.005 ? "<1" : p > 0.995 ? ">99" : String(Math.round(p * 100)));
 const f2 = (x, d = 2) => Number(x).toFixed(d);
-const f3 = (x) => Number(x).toFixed(3);
-const parseCI = (s) => { const m = /\[(-?[\d.]+),\s*(-?[\d.]+)\]/.exec(s || ""); return m ? [parseFloat(m[1]), parseFloat(m[2])] : null; };
-const niceDate = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso + "T00:00:00");
-  return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-};
-const swing = (m) => Math.max(...m.overs.map((o) => o[3])) - Math.min(...m.overs.map((o) => o[3]));
 
-let DATA, MATCHES, cur = null, overIdx = 0;
+let DATA;
 
 initTheme();
 
@@ -121,94 +111,13 @@ fetch("site/data/site_data.json")
   .catch((e) => {
     const box = $("app-error");
     box.hidden = false;
-    box.textContent = "The results file could not be loaded (" + e.message + "). Open this page through GitHub Pages or a local web server (python -m http.server), not by double-clicking the file, and check that site/data/site_data.json exists.";
-    $("explorer-box").hidden = true;
+    box.textContent = "Model data could not be loaded (" + e.message + "). Open this page through a web server (python -m http.server) and check that site/data/site_data.json exists.";
   });
 
 function init(d) {
-  DATA = d; MATCHES = d.matches;
-  fillText(); buildSelect(); wireExplorer(); initLive(); initWhatIf(); drawResults();
-  const best = MATCHES.reduce((a, b) => (swing(b) > swing(a) ? b : a));
-  pick(best.id, true);
-  window.addEventListener("resize", () => { drawResults(); });
-}
-
-/* ---------- static text that depends on the data ---------- */
-function fillText() {
-  const m = DATA.meta, fin = DATA.results.find((r) => /^FINAL/.test(r.name)), rule = DATA.results.find((r) => /^B\b/.test(r.name));
-  const seasons = m.test_seasons.length > 1 ? m.test_seasons[0] + " and " + m.test_seasons[m.test_seasons.length - 1] : String(m.test_seasons[0]);
-  $("explorer-intro").textContent = "Pick a match from the " + seasons + " seasons, which the model never saw while it was being built. The line is hidden past the over you choose, so you can guess before you look.";
-  const ci = parseCI(fin.diff_ci);
-  const clear = ci && ci[1] < 0;
-  $("results-intro").textContent = "Evaluated once on " + m.test_matches + " held-out " + seasons + " matches (" + m.test_rows.toLocaleString() + " over states): the 11-feature logistic regression achieves " + f3(fin.log_loss) + " log loss (" + f3(fin.brier) + " Brier, " + (fin.accuracy * 100).toFixed(1) + "% accuracy) vs. " + f3(rule.log_loss) + " log loss (" + f3(rule.brier) + " Brier, " + (rule.accuracy * 100).toFixed(1) + "% accuracy) for Rule B.";
-  $("results-read").textContent = "Paired gain over Rule B: " + f3(Math.abs(fin.diff)) + " log loss (95% match-bootstrap CI " + fin.diff_ci + ", P(better) = 100%). Refitting on 2008–2024 vs. 2008–2023 improved test log loss from 0.3867 to " + f3(fin.log_loss) + ".";
-  const lim = [
-    "Small match count (" + m.test_matches + " test matches): effective sample size is matches, not overs, yielding wide bootstrap CIs.",
-    "Era shift & mild under-confidence: higher 200+ chase success in 2025–2026 produces a calibration slope of 1.19 (intercept +0.61).",
-    "Prediction vs. causation: feature weights reflect conditional associations, not causal interventions (preserving wickets passively inflates RRR).",
-    "Unmodeled context & exclusions: no pitch/dew/weather data; DLS-revised (23), tied/no-result (25), and shortened (10) matches are excluded.",
-    "Lineup features in small samples: groups D–G (39 features) increased variance on 70 validation matches, so the 11-feature model is used for formal evaluation while all 39 power the Live Predictor.",
-  ];
-  $("limits-list").replaceChildren(...lim.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
-  const f = $("footer"); f.replaceChildren();
-  const p = document.createElement("p");
-  p.append("Built for ES 335 (Machine Learning) by " + (m.author || "Tashak Aggarwal") + " (Roll No. 25110321). Ball-by-ball data from ");
-  const a = document.createElement("a"); a.href = "https://cricsheet.org/"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Cricsheet (CC BY 4.0)"; p.append(a, ". ");
-  if (m.repo) {
-    const r = document.createElement("a"); r.href = m.repo; r.target = "_blank"; r.rel = "noopener"; r.textContent = "GitHub Repository (Code, Notebooks, Splits & README)";
-    p.append("Full source & reproducibility: ", r, ".");
-  }
-  f.append(p);
-}
-
-/* ---------- match explorer ---------- */
-function buildSelect() {
-  const sel = $("match-select"); sel.replaceChildren();
-  const bySeason = {};
-  MATCHES.forEach((m) => (bySeason[m.season] = bySeason[m.season] || []).push(m));
-  Object.keys(bySeason).sort().forEach((s) => {
-    const g = document.createElement("optgroup"); g.label = s;
-    bySeason[s].forEach((m) => {
-      const o = document.createElement("option"); o.value = m.id;
-      o.textContent = niceDate(m.date).replace(/ \d{4}$/, "") + ": " + m.chaser + " chasing " + m.target + " v " + m.bowler;
-      g.appendChild(o);
-    });
-    sel.appendChild(g);
-  });
-}
-function wireExplorer() {
-  $("match-select").addEventListener("change", (e) => pick(e.target.value, false));
-  $("btn-random").addEventListener("click", () => pick(MATCHES[Math.floor(Math.random() * MATCHES.length)].id, true));
-  $("btn-swing").addEventListener("click", () => {
-    pick(MATCHES.reduce((a, b) => (swing(b) > swing(a) ? b : a)).id, true);
-  });
-  $("chk-rule").addEventListener("change", drawWorm);
-  $("chk-reveal").addEventListener("change", () => { drawWorm(); drawState(); });
-  $("over-slider").addEventListener("input", (e) => { overIdx = +e.target.value - 1; drawWorm(); drawState(); });
-  document.querySelectorAll("[data-jump-match]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const mid = btn.getAttribute("data-jump-match");
-      if (MATCHES.some((m) => m.id === mid)) {
-        pick(mid, true);
-        $("chk-reveal").checked = true;
-        drawWorm();
-        drawState();
-        const expSec = $("explorer");
-        if (expSec) expSec.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
-  });
-  const svg = $("worm");
-  const scrub = (ev) => {
-    const r = svg.getBoundingClientRect(); const x = ((ev.clientX - r.left) / r.width) * 760;
-    const o = clamp(Math.round(xInv(x)), 1, cur.overs.length);
-    overIdx = o - 1; $("over-slider").value = o; drawWorm(); drawState();
-  };
-  let down = false;
-  svg.addEventListener("pointerdown", (e) => { down = true; svg.setPointerCapture(e.pointerId); scrub(e); });
-  svg.addEventListener("pointermove", (e) => { if (down) scrub(e); });
-  svg.addEventListener("pointerup", () => (down = false));
-  svg.addEventListener("pointercancel", () => (down = false));
+  DATA = d;
+  initLive();
+  initWhatIf();
 }
 
 function makeTeamBadge(teamName, color) {
@@ -219,25 +128,13 @@ function makeTeamBadge(teamName, color) {
   return span;
 }
 
-function pick(id, reset) {
-  cur = MATCHES.find((m) => m.id === id);
-  $("match-select").value = id;
-  const sl = $("over-slider"); sl.max = cur.overs.length;
-  overIdx = reset || overIdx >= cur.overs.length ? Math.min(8, cur.overs.length - 1) : overIdx;
-  sl.value = overIdx + 1;
-  $("chk-reveal").checked = false;
-  $("match-sub").textContent = [cur.venue, niceDate(cur.date)].filter(Boolean).join(", ");
-  drawWorm(); drawState();
-}
-
 const G = { W: 760, H: 360, l: 50, r: 16, t: 16, b: 44 };
 const xs = (o) => G.l + (o / 20) * (G.W - G.l - G.r);
-const xInv = (x) => ((x - G.l) / (G.W - G.l - G.r)) * 20;
 const ys = (p) => G.t + (1 - p) * (G.H - G.t - G.b);
 
-function renderWormSVG(svg, chaser, bowler, chaserColor, bowlerColor, allOvers, upto, showRule, reveal, clipPrefix) {
+function renderWormSVG(svg, chaser, bowler, chaserColor, bowlerColor, allOvers, upto, showRule, clipPrefix) {
   svg.replaceChildren();
-  const ink = css("--ink"), grid = css("--grid"), ball = css("--ball"), soft = css("--ink-soft");
+  const grid = css("--grid"), ball = css("--ball"), soft = css("--ink-soft");
   const n = allOvers.length;
   const defs = el("defs", {}, svg);
   const up = el("clipPath", { id: clipPrefix + "-up" }, defs); el("rect", { x: 0, y: 0, width: G.W, height: ys(0.5) }, up);
@@ -265,9 +162,6 @@ function renderWormSVG(svg, chaser, bowler, chaserColor, bowlerColor, allOvers, 
     const rp = pts(seen, 4);
     el("path", { d: step(rp), fill: "none", stroke: soft, "stroke-width": 1.5, "stroke-dasharray": "3 3", opacity: 0.9 }, svg);
   }
-  if (reveal && upto < n) {
-    el("path", { d: line(pts(allOvers, 3)), fill: "none", stroke: chaserColor, "stroke-width": 2, "stroke-dasharray": "2 5", opacity: 0.55 }, svg);
-  }
   const P = pts(seen, 3), y50 = ys(0.5);
   const area = line(P) + " L" + P[P.length - 1][0].toFixed(1) + " " + y50 + " L" + P[0][0].toFixed(1) + " " + y50 + " Z";
   el("path", { d: area, fill: chaserColor, opacity: 0.34, "clip-path": "url(#" + clipPrefix + "-up)" }, svg);
@@ -291,20 +185,6 @@ function renderWormSVG(svg, chaser, bowler, chaserColor, bowlerColor, allOvers, 
   svg.setAttribute("aria-label", "Win probability for " + chaser + " after each over, shown up to over " + upto + ".");
 }
 
-function drawWorm() {
-  if (!cur) return;
-  const [cCol, bCol] = getMatchColors(cur.chaser, cur.bowler);
-  document.documentElement.style.setProperty("--chaser-color", cCol);
-  document.documentElement.style.setProperty("--bowler-color", bCol);
-  const titleEl = $("match-title");
-  titleEl.replaceChildren(
-    makeTeamBadge(cur.chaser, cCol),
-    document.createTextNode(" chasing " + cur.target + " against "),
-    makeTeamBadge(cur.bowler, bCol)
-  );
-  renderWormSVG($("worm"), cur.chaser, cur.bowler, cCol, bCol, cur.overs, overIdx + 1, $("chk-rule").checked, $("chk-reveal").checked, "clip");
-}
-
 function renderAttributionBars(parent, contributions, chaserColor, bowlerColor, titleText, maxItems = 5) {
   if (!contributions || !contributions.length) return;
   const top = contributions
@@ -320,7 +200,7 @@ function renderAttributionBars(parent, contributions, chaserColor, bowlerColor, 
   head.className = "attrib-head";
   const t = document.createElement("span");
   t.className = "attrib-title";
-  t.textContent = titleText || "Top log-odds drivers (exact linear Shapley)";
+  t.textContent = titleText || "Top log-odds drivers";
   const sub = document.createElement("span");
   sub.className = "attrib-sub";
   sub.textContent = "− bowling  |  chasing +";
@@ -370,45 +250,8 @@ function renderAttributionBars(parent, contributions, chaserColor, bowlerColor, 
   parent.appendChild(box);
 }
 
-function drawState() {
-  if (!cur) return;
-  const [cCol, bCol] = getMatchColors(cur.chaser, cur.bowler);
-  const o = cur.overs[overIdx], [ov, runs, wk, p, pB] = o;
-  const need = cur.target - runs, balls = 120 - 6 * ov, rrr = balls > 0 ? (need / balls) * 6 : 0, crr = runs / ov;
-  $("slider-label").textContent = "After over " + ov;
-  const reveal = $("chk-reveal").checked;
-  const s = $("state"); s.replaceChildren();
-  const add = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = html; s.appendChild(e); return e; };
-  add("div", "over", "After " + ov + " of 20 overs: " + runs + "/" + wk);
-  const big = add("div", "big", "");
-  big.style.color = p >= 0.5 ? cCol : bCol;
-  big.append(pct(p));
-  const sm = document.createElement("small"); sm.textContent = "%"; big.append(sm);
-  const cap = add("div", "big-cap", "");
-  cap.replaceChildren(makeTeamBadge(cur.chaser, cCol), document.createTextNode(" win chance (model)"));
-  const sp = document.createElement("div"); sp.className = "split"; sp.style.background = bCol;
-  sp.setAttribute("role", "img"); sp.setAttribute("aria-label", pct(p) + " percent for the chasing team");
-  const i = document.createElement("i"); i.style.width = (p * 100).toFixed(1) + "%"; i.style.background = cCol; sp.appendChild(i); s.appendChild(sp);
-  const dl = document.createElement("dl");
-  const row = (k, v) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); };
-  row("Needs", need + " off " + balls + " balls");
-  row("Required rate", f2(rrr) + " an over");
-  row("Scoring at", f2(crr) + " an over");
-  row("Run-rate rule", pB > 0.5 ? "chasing side is on or ahead of the rate" : "chasing side is behind the rate");
-  s.appendChild(dl);
-
-  // Exact real-time feature attribution ("Why X%?")
-  if (window.IPLInference && DATA && DATA.whatif) {
-    const fm = window.IPLInference.buildExplorerFeatureMap(cur, o, DATA.whatif.dls_params, DATA.whatif.default_recent_par || 175);
-    const out = window.IPLInference.evalLinearModel(fm, DATA.whatif);
-    renderAttributionBars(s, out.contributions, cCol, bCol, "Why " + pct(p) + "%? Top drivers", 5);
-  }
-
-  if (reveal) add("div", "result", cur.chaser + (cur.won ? " won the chase." : " lost the chase.") + (cur.won === (p >= 0.5) ? " The model was leaning the right way at this point." : " The model was leaning the wrong way at this point."));
-}
-
-/* ---------- live match predictor (full 39-feature model, raw inputs only) ---------- */
-const LIVE_STORAGE_KEY = "es335_live_match_v5";
+/* ---------- live match predictor (full 39-feature model) ---------- */
+const LIVE_STORAGE_KEY = "ipl2027_live_match_v1";
 let LIVE = null;
 
 function evalFullModelDetailed(featMap, useLive39 = false) {
@@ -425,10 +268,6 @@ function evalFullModelDetailed(featMap, useLive39 = false) {
     return { feature: f, value: x, z, coef: M.coef[i], delta };
   });
   return { p: 1 / (1 + Math.exp(-logit)), logit, contributions };
-}
-
-function evalFullModel(featMap, useLive39 = false) {
-  return evalFullModelDetailed(featMap, useLive39).p;
 }
 
 function computeDLSResources(ballsLeft, wicketsLost) {
@@ -536,7 +375,7 @@ function computeOverPrediction(oversSoFar, overEntry, liveState) {
   for (let idx = 0; idx < maxSquadIdx; idx++) {
     if (!seenIdx.has(idx) && xi[idx]) {
       const nm = xi[idx].name || "";
-      const avg = nm in battersAvg ? Number(battersAvg[nm]) : 22.5;
+      const avg = nm in battersAvg ? Number(battersAvg[nm]) : 20.0;
       const sr = Number(xi[idx].sr) || 125.0;
       unbatted.push({ avg, sr });
     }
@@ -644,7 +483,7 @@ function defaultTeamXI(teamName) {
     const name = list[i] || ("Batter " + (i + 1));
     const sr = name in batters ? batters[name] : 125.0;
     const bpd = name in battersBpd ? battersBpd[name] : 18.0;
-    const avg = name in battersAvg ? battersAvg[name] : 22.5;
+    const avg = name in battersAvg ? battersAvg[name] : 20.0;
     xi.push({ name, sr, bpd, avg });
   }
   return xi;
@@ -660,8 +499,8 @@ function defaultBowlingXI(teamName) {
   const bxi = [];
   for (let i = 0; i < 12; i++) {
     const name = list[i] || ("Bowler " + (i + 1));
-    const econ = name in bowlersEcon ? bowlersEcon[name] : 8.3;
-    const wkt_rate = name in bowlersWkt ? bowlersWkt[name] : 0.052;
+    const econ = name in bowlersEcon ? bowlersEcon[name] : 8.32;
+    const wkt_rate = name in bowlersWkt ? bowlersWkt[name] : 0.04732;
     const balls = name in bowlersBalls ? bowlersBalls[name] : 0;
     bxi.push({ name, econ, wkt_rate, balls });
   }
@@ -894,7 +733,7 @@ function renderXIGrid() {
       slot.name = sel.value;
       slot.sr = slot.name in batters ? batters[slot.name] : 125.0;
       slot.bpd = slot.name in battersBpd ? battersBpd[slot.name] : 18.0;
-      slot.avg = slot.name in battersAvg ? battersAvg[slot.name] : 22.5;
+      slot.avg = slot.name in battersAvg ? battersAvg[slot.name] : 20.0;
       srTag.textContent = "SR " + Number(slot.sr).toFixed(1);
       recomputeAllLiveOvers();
       refreshLiveUI();
@@ -936,8 +775,8 @@ function renderXIGrid() {
 
       sel.addEventListener("change", () => {
         slot.name = sel.value;
-        slot.econ = slot.name in bowlersEcon ? bowlersEcon[slot.name] : 8.3;
-        slot.wkt_rate = slot.name in bowlersWkt ? bowlersWkt[slot.name] : 0.052;
+        slot.econ = slot.name in bowlersEcon ? bowlersEcon[slot.name] : 8.32;
+        slot.wkt_rate = slot.name in bowlersWkt ? bowlersWkt[slot.name] : 0.04732;
         slot.balls = slot.name in bowlersBalls ? bowlersBalls[slot.name] : 0;
         econTag.textContent = "Econ " + Number(slot.econ).toFixed(2);
         recomputeAllLiveOvers();
@@ -1155,7 +994,7 @@ function drawLiveWorm() {
   if (!svg || !LIVE) return;
   const [cCol, bCol] = getMatchColors(LIVE.chaser, LIVE.bowler);
   const wormOvers = LIVE.overs.map((o) => [o.over, o.runs, o.wkts, o.p, o.pB]);
-  renderWormSVG(svg, LIVE.chaser, LIVE.bowler, cCol, bCol, wormOvers, wormOvers.length, true, false, "live-clip");
+  renderWormSVG(svg, LIVE.chaser, LIVE.bowler, cCol, bCol, wormOvers, wormOvers.length, true, "live-clip");
 }
 
 function drawLiveState() {
@@ -1174,7 +1013,7 @@ function drawLiveState() {
   const b1 = LIVE.xi[o.bat1] || { name: "Batter 1", sr: 125 };
   const b2 = LIVE.xi[o.bat2] || { name: "Batter 2", sr: 125 };
   const bwIdx = o.bowler != null ? o.bowler : 0;
-  const bwSlot = (LIVE.bowl_xi && LIVE.bowl_xi[bwIdx]) || { name: "Bowler 1", econ: 8.3 };
+  const bwSlot = (LIVE.bowl_xi && LIVE.bowl_xi[bwIdx]) || { name: "Bowler 1", econ: 8.32 };
   const bwOvers = (o.oversByBowler && o.oversByBowler[bwIdx]) || 1;
 
   add("div", "over", LIVE.overs.length === 0
@@ -1192,13 +1031,30 @@ function drawLiveState() {
   const sp = document.createElement("div"); sp.className = "split"; sp.style.background = bCol;
   const i = document.createElement("i"); i.style.width = (o.p * 100).toFixed(1) + "%"; i.style.background = cCol; sp.appendChild(i); s.appendChild(sp);
 
+  const summaryDl = document.createElement("dl");
+  const addRow = (k, v) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    summaryDl.append(dt, dd);
+  };
+  const parDiffStr = (o.par_score_diff >= 0 ? "+" : "") + f2(o.par_score_diff, 1);
+  addRow("Needs", o.need + " off " + o.balls + " balls");
+  addRow("Rates (CRR / RRR)", f2(o.crr) + " / " + f2(o.rrr) + " (" + (o.rrd >= 0 ? "+" : "") + f2(o.rrd) + ")");
+  addRow("DLS status", f2(o.dls_resources, 1) + "% left · " + parDiffStr + " vs par");
+  addRow("Run-rate rule", o.pB > 0.5 ? "Ahead/on rate (" + pct(o.pB) + "%)" : "Behind rate (" + pct(o.pB) + "%)");
+  s.appendChild(summaryDl);
+
   if (o.contributions && o.contributions.length && !o.decided) {
     renderAttributionBars(s, o.contributions, cCol, bCol, "Why " + pct(o.p) + "%? Top drivers", 6);
   }
 
-  add("h3", "live-stats-heading", "Computed statistics");
-  const groupsWrap = document.createElement("div");
-  groupsWrap.className = "live-stat-groups";
+  const groupsWrap = $("live-stats-grid");
+  if (!groupsWrap) return;
+  groupsWrap.replaceChildren();
+  const statsSub = $("live-stats-sub");
+  if (statsSub) {
+    statsSub.textContent = LIVE.chaser + " vs " + LIVE.bowler + " · " + LIVE.venue;
+  }
 
   const makeGroup = (title, items) => {
     const card = document.createElement("div");
@@ -1235,7 +1091,6 @@ function drawLiveState() {
     groupsWrap.appendChild(card);
   };
 
-  const parDiffStr = (o.par_score_diff >= 0 ? "+" : "") + f2(o.par_score_diff, 1);
   const vParDiffStr = (ctx.target_vs_venue_par >= 0 ? "+" : "") + f2(ctx.target_vs_venue_par, 1);
   const phaseLabel = o.is_powerplay ? ("Powerplay (" + o.powerplay_balls_left + "b left)") : o.is_death ? "Death overs (15–20)" : "Middle overs (7–14)";
 
@@ -1250,6 +1105,7 @@ function drawLiveState() {
     ["Match phase", [phaseLabel]],
     ["Last 3 overs", [o.runs_last_3 + "R, " + o.wkts_last_3 + "W, " + o.bounds_last_3 + "×4/6", "accel " + (o.accel >= 0 ? "+" : "") + f2(o.accel)]],
     ["Partnership", [o.bslw + "b since wkt", o.bat_runs_sum + "R by pair at crease"]],
+    ["Impact players", ["Chaser: " + (o.imp_chase ? "Used" : "Unused"), "Bowler: " + (o.imp_bowl ? "Used" : "Unused")]],
   ]);
 
   makeGroup("Batting Crease & Dugout", [
@@ -1261,13 +1117,10 @@ function drawLiveState() {
   makeGroup("Bowling, Venue & Team Form", [
     ["Bowler (Over " + o.over + ")", [bwSlot.name, bwOvers + "/4 ov, Econ " + f2(bwSlot.econ, 2)]],
     ["Bowling attack", ["Rem. econ " + f2(o.bowl_rem_econ, 2), "Top-2 overs left " + f2(o.best_bowler_overs_left, 1)]],
-    ["Venue record", [LIVE.venue.split(",")[0], "chase win " + f2(ctx.venue_rate * 100, 1) + "%"]],
-    ["Home edge", [homeLabel, (ctx.home_edge >= 0 ? "+" : "") + f2(ctx.home_edge, 3)]],
+    ["Venue & home edge", [LIVE.venue.split(",")[0] + " (" + f2(ctx.venue_rate * 100, 1) + "% chase)", homeLabel + " (" + (ctx.home_edge >= 0 ? "+" : "") + f2(ctx.home_edge, 3) + ")"]],
     ["Target vs par", [vParDiffStr + " vs venue par (" + f2(ctx.venue_par, 1) + ")", diffStr + " vs season avg"]],
     ["Team form (last 5)", ["Chaser " + f2(ctx.chaser_form, 2) + " (" + ctx.chaser_wins + "/5)", "Bowler " + f2(ctx.bowler_form, 2) + " (" + ctx.bowler_wins + "/5)"]],
   ]);
-
-  s.appendChild(groupsWrap);
 }
 
 function drawLiveLog() {
@@ -1311,25 +1164,27 @@ function drawLiveLog() {
   });
 }
 
-/* ---------- what if ---------- */
+/* ---------- scenario simulator ---------- */
 let WI;
 function initWhatIf() {
   WI = DATA.whatif;
   const [tmin, tmax] = WI.target_range;
-  const t = $("wi-target"); t.min = Math.max(60, tmin); t.max = tmax; t.value = Math.round(DATA.meta.mean_target_fit || 175);
-  ["wi-target", "wi-over", "wi-runs", "wi-wkts"].forEach((id) => $(id).addEventListener("input", drawWhatIf));
+  const t = $("wi-target");
+  t.min = Math.max(60, tmin);
+  t.max = tmax;
   const defaultParVal = Math.round((WI && WI.default_recent_par) || (DATA.meta && DATA.meta.mean_target_fit) || 195);
-  $("wi-note").textContent = WI.same_as_final_model
-    ? "This is the final 11-feature model. Venue par is anchored at the recent 30-match IPL par (" + defaultParVal + " runs). Use the Live Predictor above to evaluate all 39 features."
-    : "This panel uses a simpler logistic regression on the core and derived features, not the final model, so numbers can differ a little from the explorer.";
+  t.value = defaultParVal;
+  ["wi-target", "wi-over", "wi-runs", "wi-wkts"].forEach((id) => $(id).addEventListener("input", drawWhatIf));
+  $("wi-note").textContent = "Venue par is anchored at the recent IPL average (" + defaultParVal + " runs). Use the Live Predictor above to include team lineups, venues, bowling quotas, and Impact Players.";
   drawWhatIf();
 }
+
 function wiProb(target, over, runs, wk) {
   const balls = 120 - 6 * over, need = target - runs, hand = 10 - wk;
   const rrr = Math.min(36, (need / balls) * 6), crr = runs / over;
   const dls_resources = computeDLSResources(balls, wk);
   const par_score_diff = runs - target * (1 - dls_resources / 100);
-  const defaultPar = (DATA && DATA.whatif && DATA.whatif.default_recent_par) || (DATA && DATA.meta && DATA.meta.mean_target_fit) || 170;
+  const defaultPar = (DATA && DATA.whatif && DATA.whatif.default_recent_par) || (DATA && DATA.meta && DATA.meta.mean_target_fit) || 195;
   const v = {
     runs_so_far: runs, target, target_vs_venue_par: target - defaultPar, wickets_lost: wk, balls_left: balls,
     current_run_rate: crr, required_run_rate: rrr, run_rate_diff: rrr - crr, runs_needed_frac: need / target,
@@ -1338,7 +1193,9 @@ function wiProb(target, over, runs, wk) {
   const detailed = evalFullModelDetailed(v, false);
   return { p: detailed.p, contributions: detailed.contributions, need, balls, rrr: need / balls * 6, crr, ahead: crr >= need / balls * 6 };
 }
+
 function drawWhatIf() {
+  if (!WI) return;
   const target = +$("wi-target").value, over = +$("wi-over").value, wk = +$("wi-wkts").value;
   const rs = $("wi-runs"); rs.min = 0; rs.max = target - 1;
   let runs = clamp(+rs.value || 0, 0, target - 1);
@@ -1365,106 +1222,4 @@ function drawWhatIf() {
   if (r.contributions && r.contributions.length) {
     renderAttributionBars(s, r.contributions, css("--outfield"), css("--ball"), "Why " + pct(r.p) + "%? Top drivers", 5);
   }
-}
-
-/* ---------- results ---------- */
-function drawResults() {
-  if (!DATA) return;
-  const t = $("results-table");
-  const cap = t.querySelector("caption"); t.replaceChildren(cap);
-  const head = document.createElement("thead"), hr = document.createElement("tr");
-  ["Model", "Log loss", "95% interval", "Brier score", "Accuracy", "Gap to rule (95% interval)"].forEach((h) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = h; hr.appendChild(th); });
-  head.appendChild(hr); t.insertBefore(head, cap.nextSibling);
-  const body = document.createElement("tbody");
-  DATA.results.forEach((r) => {
-    const tr = document.createElement("tr"); if (/^FINAL/.test(r.name)) tr.className = "final";
-    const MODELS = { logreg: "logistic regression (11 feats, B +derived)", hgb: "gradient-boosted trees" };
-    const name = /^FINAL/.test(r.name) ? "Final model: " + (MODELS[DATA.meta.model] || DATA.meta.model)
-      : /^\(ref\)/.test(r.name) ? "Ref: same model, fitted on 2008–2023 train only"
-      : /^A2/.test(r.name) ? "A2: Empirical win rate by over" : /^A\b/.test(r.name) ? "A: Constant guess (train+val win rate)" : /^B\b/.test(r.name) ? "B: Run-rate rule (CRR >= RRR)" : r.name;
-    [name, f3(r.log_loss), r.ci, r.brier != null ? r.brier.toFixed(4) : "-", (r.accuracy * 100).toFixed(2) + "%", r.diff == null ? "-" : (r.diff > 0 ? "+" : "") + f3(r.diff) + " " + r.diff_ci].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
-    body.appendChild(tr);
-  });
-  t.insertBefore(body, cap);
-  drawBallBenchmark();
-  drawCal(); drawByOver(); drawImp();
-}
-function drawBallBenchmark() {
-  const t = $("ball-results-table");
-  if (!t || !DATA || !DATA.ball_benchmark || !DATA.ball_benchmark.models) return;
-  const bb = DATA.ball_benchmark;
-  const metaEl = $("ball-bench-meta");
-  if (metaEl) {
-    metaEl.textContent = "Ball-by-Ball Granularity Benchmark (" + bb.total_rows.toLocaleString() + " legal deliveries; " + bb.test_rows.toLocaleString() + " test deliveries across " + bb.test_matches + " matches)";
-  }
-  const cap = t.querySelector("caption");
-  t.replaceChildren(cap);
-  const head = document.createElement("thead"), hr = document.createElement("tr");
-  ["Model (Ball-by-Ball)", "Log Loss", "95% Match CI", "Brier Score", "Accuracy", "Diff vs Rule B (95% CI)"].forEach((h) => {
-    const th = document.createElement("th"); th.scope = "col"; th.textContent = h; hr.appendChild(th);
-  });
-  head.appendChild(hr);
-  t.insertBefore(head, cap.nextSibling);
-  const body = document.createElement("tbody");
-  const bestLL = Math.min(...bb.models.map((m) => m.log_loss));
-  bb.models.forEach((r) => {
-    const tr = document.createElement("tr");
-    if (Math.abs(r.log_loss - bestLL) < 1e-6) tr.className = "final";
-    [
-      r.name,
-      f3(r.log_loss),
-      r.ci,
-      r.brier != null ? r.brier.toFixed(4) : "-",
-      (r.accuracy * 100).toFixed(2) + "%",
-      r.diff == null ? "-" : (r.diff > 0 ? "+" : "") + f3(r.diff) + " " + r.diff_ci,
-    ].forEach((v) => {
-      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
-    });
-    body.appendChild(tr);
-  });
-  t.insertBefore(body, cap);
-}
-function frame(svg, xl, yl, xmax, ymax, ticksX, ticksY, fmtY) {
-  const W = 380, H = 340, l = 46, r = 12, t = 14, b = 44;
-  const grid = css("--grid");
-  const X = (v) => l + (v / xmax) * (W - l - r), Y = (v) => t + (1 - v / ymax) * (H - t - b);
-  ticksY.forEach((v) => { el("line", { x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: grid }, svg); el("text", { x: l - 6, y: Y(v) + 4, "text-anchor": "end" }, svg, fmtY(v)); });
-  ticksX.forEach((v) => el("text", { x: X(v), y: H - b + 18, "text-anchor": "middle" }, svg, v));
-  el("text", { x: (l + W - r) / 2, y: H - 6, "text-anchor": "middle" }, svg, xl);
-  el("text", { x: 12, y: (t + H - b) / 2, "text-anchor": "middle", transform: "rotate(-90 12 " + (t + H - b) / 2 + ")" }, svg, yl);
-  return { X, Y, W, H, l, r, t, b };
-}
-function drawCal() {
-  const svg = $("cal"); svg.replaceChildren();
-  const f = frame(svg, "Predicted chance", "Share of chases won", 1, 1, [0, 0.25, 0.5, 0.75, 1], [0, 0.25, 0.5, 0.75, 1], (v) => Math.round(v * 100) + "%");
-  el("line", { x1: f.X(0), y1: f.Y(0), x2: f.X(1), y2: f.Y(1), stroke: css("--ink-soft"), "stroke-dasharray": "5 4" }, svg);
-  const rule = DATA.calibration.rule;
-  rule.forEach((q) => el("rect", { x: f.X(q[0]) - 5, y: f.Y(q[1]) - 5, width: 10, height: 10, fill: "none", stroke: css("--ink-soft"), "stroke-width": 2 }, svg));
-  const m = DATA.calibration.model;
-  el("path", { d: m.map((q, i) => (i ? "L" : "M") + f.X(q[0]).toFixed(1) + " " + f.Y(q[1]).toFixed(1)).join(" "), fill: "none", stroke: css("--outfield"), "stroke-width": 2.5 }, svg);
-  m.forEach((q) => el("circle", { cx: f.X(q[0]), cy: f.Y(q[1]), r: 4.5, fill: css("--outfield") }, svg));
-  el("text", { x: f.X(0.55), y: f.Y(0.18), style: "fill:" + css("--outfield") + ";font-weight:600" }, svg, "Model");
-  el("text", { x: f.X(0.55), y: f.Y(0.1), style: "fill:" + css("--ink-soft") }, svg, "Squares: run-rate rule");
-  const s = DATA.meta.calibration_slope;
-  $("cal-cap").textContent = "On the diagonal means a stated 70% wins about 70% of the time. The calibration slope is " + f2(s) + " (1 is ideal; " + (s < 0.9 ? "this means the model is too confident" : s > 1.1 ? "this means the model is a little cautious" : "this is close to ideal") + ").";
-}
-function drawByOver() {
-  const svg = $("byover"); svg.replaceChildren();
-  const d = DATA.by_over, ymax = Math.max(0.8, Math.ceil(Math.max(...d.map((x) => Math.max(x.rule, x.model, x.by_over))) * 10) / 10);
-  const f = frame(svg, "Overs completed", "Log loss", 20, ymax, [0, 5, 10, 15, 20], [0, ymax / 4, ymax / 2, (3 * ymax) / 4, ymax], (v) => f2(v, 2));
-  const series = [["by_over", css("--ink-soft"), "3 3", "By-over guess"], ["rule", css("--dusk"), "", "Run-rate rule"], ["model", css("--outfield"), "", "Model"]];
-  series.forEach(([k, c, dash]) => el("path", { d: d.map((x, i) => (i ? "L" : "M") + f.X(x.over).toFixed(1) + " " + f.Y(x[k]).toFixed(1)).join(" "), fill: "none", stroke: c, "stroke-width": k === "model" ? 2.8 : 2, "stroke-dasharray": dash }, svg));
-  series.forEach(([k, c, , name]) => { const last = d[d.length - 1], ref = k === "by_over" ? Math.max(...d.map((x) => x.by_over)) : last[k]; el("text", { x: f.X(last.over) - 2, y: f.Y(ref) - 8, "text-anchor": "end", style: "fill:" + c + ";font-weight:600" }, svg, name); });
-}
-function drawImp() {
-  const svg = $("imp"); svg.replaceChildren();
-  const d = DATA.importance.slice(0, 10), max = Math.max(...d.map((x) => x.value), 1e-6);
-  const rowH = 30, left = 168;
-  svg.setAttribute("viewBox", "0 0 380 " + (d.length * rowH + 20));
-  d.forEach((x, i) => {
-    const y = 10 + i * rowH, w = Math.max(0, (x.value / max) * (380 - left - 48));
-    el("text", { x: left - 8, y: y + 17, "text-anchor": "end" }, svg, label(x.feature));
-    el("rect", { x: left, y: y + 4, width: w, height: 16, rx: 3, fill: css("--outfield") }, svg);
-    el("text", { x: left + w + 6, y: y + 17 }, svg, x.value.toFixed(3));
-  });
 }

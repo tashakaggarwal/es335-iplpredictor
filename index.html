@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IPL Chase Win Probability — Match Winner Predictor</title>
-<meta name="description" content="Calibrated over-by-over second-innings win probability model for the Indian Premier League (2008–2026). Full problem formulation, data & preprocessing, model comparison, interactive explorers, test evaluation, and error analysis.">
+<title>IPL 2027 Win Probability Predictor</title>
+<meta name="description" content="Real-time over-by-over second-innings win probability predictor for IPL 2027 with official squads, venue par adjustments, DLS resource curves, and live feature attributions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
@@ -15,21 +15,11 @@
 <header class="bar">
   <div class="wrap">
     <div class="brand">
-      <b>Match Winner Predictor</b>
+      <b>IPL 2027 Win Predictor</b>
     </div>
     <nav aria-label="Sections">
-      <a href="#overview">Question &amp; Data</a>
-      <a href="#explorer">Match Explorer</a>
       <a href="#live">Live Predictor</a>
       <a href="#whatif">Scenario Simulator</a>
-      <a href="#method">Models &amp; Pipeline</a>
-      <a href="#results">Test Results &amp; Errors</a>
-      <a href="#limits">Limitations</a>
-      <a href="https://github.com/tashakaggarwal/es335-iplpredictor" target="_blank" rel="noopener" class="icon-btn" title="View GitHub Repository" aria-label="View GitHub Repository">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-          <path d="M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385 0.6 0.113 0.82-0.258 0.82-0.577 0-0.285-0.01-1.04-0.015-2.04-3.338 0.724-4.042-1.61-4.042-1.61-0.546-1.385-1.335-1.755-1.335-1.755-1.087-0.744 0.084-0.729 0.084-0.729 1.205 0.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495 0.998 0.108-0.776 0.417-1.305 0.76-1.605-2.665-0.3-5.466-1.332-5.466-5.93 0-1.31 0.465-2.38 1.235-3.22-0.135-0.303-0.54-1.523 0.105-3.176 0 0 1.005-0.322 3.3 1.23 0.96-0.267 1.98-0.399 3-0.405 1.02 0.006 2.04 0.138 3 0.405 2.28-1.552 3.285-1.23 3.285-1.23 0.645 1.653 0.24 2.873 0.12 3.176 0.765 0.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92 0.42 0.36 0.81 1.096 0.81 2.22 0 1.606-0.015 2.896-0.015 3.286 0 0.315 0.21 0.69 0.825 0.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
-        </svg>
-      </a>
       <button type="button" id="theme-toggle" class="theme-btn" title="Toggle Day / Night match theme" aria-label="Toggle Day / Night match theme">
         <svg class="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>
@@ -52,208 +42,23 @@
 
 <main>
 <div class="wrap hero">
-  <span class="kicker">ES 335 Machine Learning — Indian Premier League (2008–2026)</span>
-  <h1>IPL Chase Win Probability</h1>
-  <p class="lede" id="lede">Can a calibrated machine learning model meaningfully beat the textbook broadcast run-rate rule (<code>CRR &ge; RRR</code>) when estimating over-by-over second-innings win probabilities, and does it stay calibrated as IPL scoring levels surge? Explore 138 held-out 2025–2026 chases, track a live chase with custom Playing 11s, or inspect the full methodology, model selection, and error analysis below.</p>
+  <span class="kicker">Indian Premier League 2027 &mdash; Live Chase Win Probability</span>
+  <h1>IPL 2027 Win Predictor</h1>
+  <p class="lede" id="lede">Track any IPL 2027 run chase over by over with official 2027 squads, customizable Playing 11s &amp; Impact Players, venue-adjusted DLS resource curves, and real-time feature attributions &mdash; or test quick match scenarios below.</p>
   <div class="hero-links">
-    <a class="pill-link primary-pill" href="#explorer">Explore Held-Out Matches</a>
-    <a class="pill-link" href="#live">Live 39-Feature Predictor</a>
-    <a class="pill-link" href="#results">Jump to Test Results &amp; Error Analysis</a>
-    <a class="pill-link" href="https://github.com/tashakaggarwal/es335-iplpredictor" target="_blank" rel="noopener">Repository &amp; Notebooks (GitHub) ↗</a>
+    <a class="pill-link primary-pill" href="#live">Live Match Predictor</a>
+    <a class="pill-link" href="#whatif">Scenario Simulator</a>
   </div>
+  <div id="app-error" class="err" hidden style="margin-top:16px"></div>
 </div>
 
-<!-- ==================== 1. QUESTION, DATA & PREPROCESSING ==================== -->
-<section id="overview" aria-labelledby="overview-h">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">1. Problem Formulation, Data &amp; Preprocessing</span>
-      <h2 id="overview-h">The Question, the Data &amp; Preprocessing</h2>
-      <p class="intro">Framing the prediction task, what one row represents, how the Cricsheet archive was cleaned and split chronologically, and why each domain transformation was chosen.</p>
-    </div>
-
-    <div class="stat-chips" aria-label="Dataset summary statistics">
-      <div class="stat-chip"><div class="chip-val">1,243 &rarr; 1,185</div><div class="chip-lbl">Raw JSONs &rarr; Kept matches</div></div>
-      <div class="stat-chip"><div class="chip-val">21.3k / 131.6k</div><div class="chip-lbl">Over states / Ball-by-ball states</div></div>
-      <div class="stat-chip"><div class="chip-val">19 Seasons</div><div class="chip-lbl">2008–23 Train | 2024 Val | 2025–26 Test</div></div>
-      <div class="stat-chip"><div class="chip-val">39 &rarr; 11</div><div class="chip-lbl">Engineered &rarr; Selected features</div></div>
-      <div class="stat-chip"><div class="chip-val">0.3805 vs 0.5396</div><div class="chip-lbl">Test Log Loss: Model vs Rule B</div></div>
-    </div>
-
-    <div class="grid-3">
-      <div class="card-panel">
-        <h3>The Question &amp; Unit of Analysis</h3>
-        <dl class="plain">
-          <dt>Research Question</dt>
-          <dd>How much probabilistic accuracy (log loss &amp; calibration) does a learned model add over the broadcast heuristic (<span class="code-tag">CRR &ge; RRR</span>), and does it stay calibrated under the 2024–2026 scoring surge?</dd>
-          <dt>One Row &amp; Target</dt>
-          <dd>State of a second-innings chase at the <b>end of completed over <i>o</i> &isin; {1..19}</b>. Target: <span class="code-tag">chasing_team_won &isin; {0, 1}</span>; output: calibrated <i>p&#770;</i> &isin; (0, 1).</dd>
-          <dt>Prediction-Time Information</dt>
-          <dd>Strictly pre-match history prior to match date, 1st-innings target, deliveries up to over <i>o</i>, and the incoming batter for over <i>o + 1</i>.</dd>
-        </dl>
-      </div>
-
-      <div class="card-panel">
-        <h3>Data Source, Size &amp; Quality</h3>
-        <dl class="plain">
-          <dt>Source &amp; Volume</dt>
-          <dd><a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet</a> IPL ball-by-ball JSONs (2008–2026): <b>1,185</b> regular chases (<b>21,251</b> 2nd-innings over rows; <b>22,438</b> 1st-innings rows for training DLS). See <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/scripts/parse_cricsheet.py" target="_blank" rel="noopener"><span class="code-tag">parse_cricsheet.py</span></a>.</dd>
-          <dt>58 Excluded Matches (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/data/parsed/match_log.csv" target="_blank" rel="noopener"><span class="code-tag">match_log.csv</span></a>)</dt>
-          <dd><b>25</b> ties/no-results, <b>23</b> rain-affected DLS chases, and <b>10</b> shortened matches (&lt;20 overs).</dd>
-          <dt>Quality Issues Resolved</dt>
-          <dd>(1) <b>Scoring inflation:</b> mean target rose from 165.8 to 195.4. (2) <b>Entity drift:</b> 60 venue names unified into 36 grounds; renamed teams mapped. (3) <b>Ball rules:</b> wides/no-balls &amp; <span class="code-tag">retired hurt</span> handled accurately.</dd>
-        </dl>
-      </div>
-
-      <div class="card-panel">
-        <h3>Preprocessing Choices &amp; Why</h3>
-        <dl class="plain">
-          <dt>1. Era-Adjusted Target (<span class="code-tag">target_vs_venue_par</span>)</dt>
-          <dd>Raw <span class="code-tag">target</span> shifts across eras; subtracting past-only venue par reduces out-of-range test rows to <b>0.8%</b>.</dd>
-          <dt>2. Empirical Exponential DLS Curve</dt>
-          <dd>Non-linear <span class="code-tag">dls_resources</span> and <span class="code-tag">par_score_diff</span> fit strictly on 2008–2023 1st innings (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/data/features/dls_params.json" target="_blank" rel="noopener"><span class="code-tag">dls_params.json</span></a>) replace linear <span class="code-tag">balls &times; wickets</span>.</dd>
-          <dt>3. Cap RRR &amp; Shrink Small Samples</dt>
-          <dd><span class="code-tag">required_run_rate</span> capped at 36.0; player/venue/form priors shrunk via Empirical Bayes; recency weights (<span class="code-tag">&lambda; = 0.08</span>) applied.</dd>
-        </dl>
-      </div>
-    </div>
-
-    <div class="method-grid" style="margin-top:20px">
-      <div class="card-panel">
-        <h3>Chronological Split by Season (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/scripts/data_split.py" target="_blank" rel="noopener"><span class="code-tag">data_split.py</span></a>)</h3>
-        <div class="table-scroll">
-          <table class="compact-table">
-            <thead>
-              <tr>
-                <th scope="col">Split</th>
-                <th scope="col">Seasons</th>
-                <th scope="col">Matches</th>
-                <th scope="col">Overs</th>
-                <th scope="col">Target</th>
-                <th scope="col">Match Win %</th>
-                <th scope="col" class="wrap-cell">Pipeline Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>Train</b></td>
-                <td>2008–23</td>
-                <td>977</td>
-                <td>17,578</td>
-                <td>165.8</td>
-                <td>54.2%</td>
-                <td class="wrap-cell">DLS curve, 5-fold GroupKFold CV, OOF calibration</td>
-              </tr>
-              <tr>
-                <td><b>Validation</b></td>
-                <td>2024</td>
-                <td>70</td>
-                <td>1,239</td>
-                <td>191.1</td>
-                <td>51.4%</td>
-                <td class="wrap-cell">Model &amp; feature-ladder selection (0.003 rule)</td>
-              </tr>
-              <tr class="final">
-                <td><b>Test</b></td>
-                <td>2025–26</td>
-                <td>138</td>
-                <td>2,434</td>
-                <td>195.4</td>
-                <td>56.5%</td>
-                <td class="wrap-cell">Evaluated <b>once</b> in <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/notebooks/04_final_test.ipynb" target="_blank" rel="noopener">NB 04</a> (refit on 2008–24)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card-panel">
-        <h3>Feature Groups: 39 Engineered &rarr; 11 Selected (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/data/features/feature_dictionary.csv" target="_blank" rel="noopener"><span class="code-tag">feature_dictionary.csv</span></a>)</h3>
-        <div class="table-scroll">
-          <table class="compact-table">
-            <thead>
-              <tr>
-                <th scope="col">Group</th>
-                <th scope="col">#</th>
-                <th scope="col" class="wrap-cell">Variables &amp; Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="final">
-                <td><b>core</b> <span class="badge-selected">Final 11</span></td>
-                <td>6</td>
-                <td class="wrap-cell"><span class="code-tag">runs_so_far</span>, <span class="code-tag">target_vs_venue_par</span>, <span class="code-tag">wickets_lost</span>, <span class="code-tag">balls_left</span>, <span class="code-tag">current_run_rate</span>, <span class="code-tag">required_run_rate</span></td>
-              </tr>
-              <tr class="final">
-                <td><b>derived</b> <span class="badge-selected">Final 11</span></td>
-                <td>5</td>
-                <td class="wrap-cell"><span class="code-tag">run_rate_diff</span>, <span class="code-tag">runs_needed_frac</span>, <span class="code-tag">dls_resources</span>, <span class="code-tag">par_score_diff</span>, <span class="code-tag">runs_needed_per_wicket</span></td>
-              </tr>
-              <tr>
-                <td><b>phase &amp; momentum</b></td>
-                <td>8</td>
-                <td class="wrap-cell">Powerplay/death flags &amp; 3-over window (<span class="code-tag">runs_last_3</span>, <span class="code-tag">wkts_last_3</span>, <span class="code-tag">boundaries_last_3</span>, <span class="code-tag">acceleration</span>)</td>
-              </tr>
-              <tr>
-                <td><b>batters, bowl, impact</b></td>
-                <td>12</td>
-                <td class="wrap-cell">Crease SR/BPD, dugout top-3 quality, remaining bowling economy/quotas, Impact Player flags</td>
-              </tr>
-              <tr>
-                <td><b>history, home, form</b></td>
-                <td>8</td>
-                <td class="wrap-cell">Season/recent par, venue chase rate, home edge, and shrunk last-5 team form (used in Live UI)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== 2. HISTORICAL MATCH EXPLORER ==================== -->
-<section id="explorer" aria-labelledby="explorer-h">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">2. Interactive Exploration — Held-Out Test Matches (11-Feature Final Model)</span>
-      <h2 id="explorer-h">Historical Match Explorer</h2>
-      <p class="intro" id="explorer-intro">Pick a match from the 2025 and 2026 seasons, which the model never saw while it was being built. The line is hidden past the over you choose, so you can guess before you look.</p>
-    </div>
-    <div id="app-error" class="err" hidden></div>
-    <div class="explorer" id="explorer-box">
-      <div class="controls">
-        <label for="match-select">Match</label>
-        <select id="match-select"></select>
-        <button type="button" id="btn-random">Random match</button>
-        <button type="button" id="btn-swing">Biggest swing</button>
-        <label class="check"><input type="checkbox" id="chk-rule" checked> Show run-rate rule</label>
-        <label class="check"><input type="checkbox" id="chk-reveal"> Reveal full trajectory</label>
-      </div>
-      <div class="match-title" id="match-title"></div>
-      <div class="match-sub" id="match-sub"></div>
-      <div class="stage">
-        <div>
-          <div class="chart-box"><svg id="worm" role="img" aria-label="Win probability by over" viewBox="0 0 760 360"></svg></div>
-          <div class="slider-row">
-            <span id="slider-label">After over 1</span>
-            <input type="range" id="over-slider" min="1" max="19" value="1" aria-label="Overs completed">
-          </div>
-          <p class="hint">Drag the slider or scrub directly on the chart. Red ticks on the bottom axis mark wickets.</p>
-        </div>
-        <div class="state" aria-live="polite" id="state"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== 3. LIVE MATCH PREDICTOR ==================== -->
+<!-- ==================== LIVE MATCH PREDICTOR ==================== -->
 <section id="live" aria-labelledby="live-h">
   <div class="wrap">
     <div class="section-head">
-      <span class="kicker">3. Interactive Over-by-Over Sandbox (Full 39-Feature Extended Model)</span>
+      <span class="kicker">Over-by-Over Match Tracker (39-Feature Live Model)</span>
       <h2 id="live-h">Live Match Predictor</h2>
-      <p class="intro">Select the teams, venue, target, and Playing 11, then log the runs, wickets, boundaries, and batters after each completed over. While the official test benchmark uses the parsimonious 11-feature <span class="code-tag">B +derived</span> model, this live tracker runs the full 39-feature logistic regression (<span class="code-tag">G +form</span>) so you can explore how specific batters, bowling quotas, venues, and Impact Players shift the probability.</p>
+      <p class="intro">Pick the IPL 2027 teams, venue, target, and Playing 11 (plus Impact Player), then log runs, wickets, boundaries, batters, and bowler after each over to plot the live win probability trajectory and top drivers.</p>
     </div>
 
     <details class="live-setup" id="live-setup-box" open>
@@ -280,7 +85,7 @@
             </div>
           </div>
         </div>
-        <p class="note">Select the Playing 11 (plus optional 12th Impact Player) for both teams. Each dropdown lists only the squad players of the selected team with their full names; historical batting strike rates and bowling economies are looked up automatically.</p>
+        <p class="note">Select the Playing 11 (plus optional 12th Impact Player) from each team&rsquo;s official IPL 2027 squad. Historical batting strike rates and bowling economies are looked up automatically.</p>
         <div class="squads-split">
           <div>
             <h4 class="squad-heading" id="xi-chaser-label">Chasing Team Playing 11</h4>
@@ -352,6 +157,14 @@
       <div class="state" aria-live="polite" id="live-state"></div>
     </div>
 
+    <div class="live-stats-section" id="live-stats-section" aria-live="polite">
+      <div class="live-stats-header">
+        <h3 class="live-stats-heading">Computed Match Statistics</h3>
+        <span class="note" id="live-stats-sub"></span>
+      </div>
+      <div class="live-stat-groups" id="live-stats-grid"></div>
+    </div>
+
     <div class="table-scroll" id="live-log-wrap" style="margin-top:18px" hidden>
       <table id="live-log-table">
         <thead>
@@ -373,13 +186,13 @@
   </div>
 </section>
 
-<!-- ==================== 4. SCENARIO SIMULATOR ==================== -->
+<!-- ==================== SCENARIO SIMULATOR ==================== -->
 <section id="whatif" aria-labelledby="whatif-h">
   <div class="wrap">
     <div class="section-head">
-      <span class="kicker">4. Instantaneous State Sandbox (11-Feature Final Model)</span>
+      <span class="kicker">Instantaneous What-If Sandbox</span>
       <h2 id="whatif-h">Scenario Simulator</h2>
-      <p class="intro">Configure any target, over, score, and wicket count to inspect the final 11-feature model's instantaneous win probability alongside the run-rate rule.</p>
+      <p class="intro">Configure any target, over, score, and wicket count to get an instant chase win probability and inspect the key drivers.</p>
     </div>
     <div class="whatif">
       <div class="card-panel" id="wi-controls">
@@ -393,502 +206,12 @@
     </div>
   </div>
 </section>
-
-<!-- ==================== 5. MODELS COMPARED, VALIDATION & PIPELINE ==================== -->
-<section id="method" aria-labelledby="method-h">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">5. Baselines, Models &amp; Validation Selection (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/notebooks/03_baselines_and_models.ipynb" target="_blank" rel="noopener">Notebook 03 ↗</a>)</span>
-      <h2 id="method-h">Models Compared &amp; Evaluation Protocol</h2>
-      <p class="intro">Three baselines and four ML model families were tuned via 5-fold <span class="code-tag">GroupKFold</span> on 2008–2023 and compared on the 2024 validation season (70 matches, 1,239 over states).</p>
-    </div>
-
-    <div class="method-grid">
-      <div class="card-panel">
-        <h3>Metrics, Bootstrap &amp; Selection Rule</h3>
-        <dl class="plain">
-          <dt>Metrics: Log Loss (Primary), Brier &amp; Accuracy</dt>
-          <dd><b>Log loss</b> rewards calibrated probabilities and penalizes confident errors. <b>Brier score</b> and <b>accuracy</b> (<span class="code-tag">p&#770; &ge; 0.5</span>) serve as secondary checks.</dd>
-          <dt>Match-Cluster Bootstrap (2,000 Replicates)</dt>
-          <dd>Because the 19 overs of a match share one outcome, all 95% CIs and paired comparisons vs. Rule B resample <b>whole matches</b>.</dd>
-          <dt>Pre-Registered 0.003 Parsimony Rule</dt>
-          <dd>To limit winner&rsquo;s-curse optimism across 70 validation matches, we pick the <b>simplest candidate</b> (fewest features, linear before trees) within <b>0.003 log loss</b> of the validation best.</dd>
-        </dl>
-      </div>
-
-      <div class="card-panel">
-        <h3>Leakage Controls &amp; Profiling Note</h3>
-        <dl class="plain">
-          <dt>Past-Only History &amp; In-Fold Pipelines</dt>
-          <dd>Historical features use matches strictly prior to match date (verified on 60 random matches in <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/notebooks/02_features.ipynb" target="_blank" rel="noopener">NB 02</a> with <b>0 disagreements</b>). Median imputation and scaling run inside CV <span class="code-tag">Pipeline</span> folds; trees use <span class="code-tag">early_stopping=False</span>.</dd>
-          <dt>Locked Test Set &amp; Honesty Note</dt>
-          <dd>Notebooks 01/03 assert <span class="code-tag">season &lt; 2025</span>; <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/notebooks/04_final_test.ipynb" target="_blank" rel="noopener">NB 04</a> locks <span class="code-tag">test_results.json</span> after one run. <b>Honesty note:</b> aggregate season target averages were seen during initial profiling, motivating par-normalized features.</dd>
-        </dl>
-      </div>
-    </div>
-
-    <h3 class="sub-heading">2024 Validation Benchmark (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/validation_table.csv" target="_blank" rel="noopener"><span class="code-tag">results/validation_table.csv</span></a>)</h3>
-    <div class="table-scroll">
-      <table class="compact-table">
-        <thead>
-          <tr>
-            <th scope="col">Model / Baseline</th>
-            <th scope="col" class="wrap-cell">Specification</th>
-            <th scope="col">Val Log Loss</th>
-            <th scope="col">95% Match CI</th>
-            <th scope="col">Val Brier</th>
-            <th scope="col">Val Accuracy</th>
-            <th scope="col">Diff vs Rule B (95% CI)</th>
-            <th scope="col">P(Better)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><b>A: Constant rate</b></td>
-            <td class="wrap-cell">Training chase win rate (<span class="code-tag">p = 0.526</span>)</td>
-            <td>0.6958</td>
-            <td>[0.6835, 0.7075]</td>
-            <td>0.2513</td>
-            <td>48.75%</td>
-            <td>+0.1440 [+0.0868, +0.2005]</td>
-            <td>0.0%</td>
-          </tr>
-          <tr>
-            <td><b>A2: By-over rate</b></td>
-            <td class="wrap-cell">Empirical training win rate per over <span class="code-tag">o &isin; {1..19}</span></td>
-            <td>0.6923</td>
-            <td>[0.6795, 0.7045]</td>
-            <td>0.2496</td>
-            <td>50.77%</td>
-            <td>+0.1405 [+0.0841, +0.1965]</td>
-            <td>0.0%</td>
-          </tr>
-          <tr>
-            <td><b>B: Run-rate rule (<span class="code-tag">CRR &ge; RRR</span>)</b></td>
-            <td class="wrap-cell"><span class="code-tag">P(win | ahead) = 0.851</span>, <span class="code-tag">P(win | behind) = 0.370</span></td>
-            <td>0.5522</td>
-            <td>[0.4927, 0.6112]</td>
-            <td>0.1838</td>
-            <td>75.95%</td>
-            <td>&mdash; (Reference)</td>
-            <td>&mdash;</td>
-          </tr>
-          <tr>
-            <td><b>HGB: Boosted trees (sklearn)</b></td>
-            <td class="wrap-cell"><span class="code-tag">HistGradientBoosting(lr=0.03, depth=3, iter=200)</span></td>
-            <td>0.3961</td>
-            <td>[0.3004, 0.5076]</td>
-            <td>0.1287</td>
-            <td>81.11%</td>
-            <td>&minus;0.1552 [&minus;0.2479, &minus;0.0455]</td>
-            <td>99.6%</td>
-          </tr>
-          <tr>
-            <td><b>HGBm: Monotonic HGB</b></td>
-            <td class="wrap-cell">Same HGB + domain monotonicity constraints</td>
-            <td>0.3957</td>
-            <td>[0.2978, 0.5090]</td>
-            <td>0.1288</td>
-            <td>81.19%</td>
-            <td>&minus;0.1557 [&minus;0.2483, &minus;0.0462]</td>
-            <td>99.6%</td>
-          </tr>
-          <tr>
-            <td><b>LGBM / LGBMm: LightGBM</b></td>
-            <td class="wrap-cell"><span class="code-tag">LGBMClassifier(lr=0.03, depth=2, n=200)</span> + monotonic</td>
-            <td>0.3854</td>
-            <td>[0.3001, 0.4835]</td>
-            <td>0.1240</td>
-            <td>82.41%</td>
-            <td>&minus;0.1661 [&minus;0.2482, &minus;0.0730]</td>
-            <td><b>100.0%</b></td>
-          </tr>
-          <tr>
-            <td><b>XGB / XGBm: XGBoost</b></td>
-            <td class="wrap-cell"><span class="code-tag">XGBClassifier(lr=0.03, depth=2, n=200)</span> + monotonic</td>
-            <td>0.3846</td>
-            <td>[0.3008, 0.4796]</td>
-            <td>0.1235</td>
-            <td>82.81%</td>
-            <td>&minus;0.1669 [&minus;0.2485, &minus;0.0765]</td>
-            <td><b>100.0%</b></td>
-          </tr>
-          <tr>
-            <td><b>MLP: Neural network (weighted)</b></td>
-            <td class="wrap-cell"><span class="code-tag">MLPClassifier(hidden=(16,), alpha=0.1)</span> recency-weighted</td>
-            <td>0.3769</td>
-            <td>[0.2795, 0.4928]</td>
-            <td>0.1198</td>
-            <td><b>83.37%</b></td>
-            <td>&minus;0.1744 [&minus;0.2718, &minus;0.0615]</td>
-            <td>99.9%</td>
-          </tr>
-          <tr>
-            <td><b>LR: Logistic regression (19 feats)</b></td>
-            <td class="wrap-cell">L2 <span class="code-tag">LogisticRegression(C = 0.1)</span> on <span class="code-tag">C +phase+momentum</span></td>
-            <td><b>0.3682</b></td>
-            <td>[0.2820, 0.4703]</td>
-            <td><b>0.1171</b></td>
-            <td>82.65%</td>
-            <td><b>&minus;0.1832 [&minus;0.2676, &minus;0.0880]</b></td>
-            <td><b>100.0%</b></td>
-          </tr>
-          <tr class="final">
-            <td><b>Selected: LR (<span class="code-tag">B +derived</span>, 11 feats)</b> <span class="badge-selected">Selected</span></td>
-            <td class="wrap-cell">L2 <span class="code-tag">LogisticRegression(C = 0.1)</span> (within 0.0005 &le; 0.003 rule)</td>
-            <td><b>0.3687</b></td>
-            <td>[0.2825, 0.4708]</td>
-            <td><b>0.1173</b></td>
-            <td>83.13%</td>
-            <td><b>&minus;0.1827 [&minus;0.2671, &minus;0.0875]</b></td>
-            <td><b>100.0%</b></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="method-grid" style="margin-top:20px">
-      <div class="card-panel">
-        <h3>Feature-Group Ablation Ladder (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/feature_ladder.csv" target="_blank" rel="noopener"><span class="code-tag">feature_ladder.csv</span></a>)</h3>
-        <div class="table-scroll">
-          <table class="compact-table">
-            <thead>
-              <tr>
-                <th scope="col">Ladder Stage</th>
-                <th scope="col">Feats</th>
-                <th scope="col">LR Loss</th>
-                <th scope="col">LGBM Loss</th>
-                <th scope="col">HGB Loss</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><b>A: core</b></td>
-                <td>6</td>
-                <td>0.3738</td>
-                <td>0.4058</td>
-                <td>0.4097</td>
-              </tr>
-              <tr class="final">
-                <td><b>B: +derived</b> <span class="badge-selected">Selected</span></td>
-                <td><b>11</b></td>
-                <td><b>0.3687</b></td>
-                <td><b>0.3853</b></td>
-                <td><b>0.3950</b></td>
-              </tr>
-              <tr>
-                <td><b>C: +phase+momentum</b> (best val)</td>
-                <td>19</td>
-                <td>0.3682</td>
-                <td>0.3854</td>
-                <td>0.3961</td>
-              </tr>
-              <tr>
-                <td><b>D: +batters+bowl+impact</b></td>
-                <td>31</td>
-                <td>0.3778</td>
-                <td>0.3944</td>
-                <td>0.4066</td>
-              </tr>
-              <tr>
-                <td><b>E: +history</b></td>
-                <td>34</td>
-                <td>0.3824</td>
-                <td>0.4000</td>
-                <td>0.4086</td>
-              </tr>
-              <tr>
-                <td><b>F: +home</b></td>
-                <td>37</td>
-                <td>0.3851</td>
-                <td>0.4000</td>
-                <td>0.4165</td>
-              </tr>
-              <tr>
-                <td><b>G: +form (all 39)</b> <span class="badge-live">Live UI</span></td>
-                <td>39</td>
-                <td>0.3841</td>
-                <td>0.3979</td>
-                <td>0.4036</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card-panel">
-        <h3>Key Validation Findings</h3>
-        <dl class="plain">
-          <dt>Why Linear Beat LightGBM, XGBoost, HGB &amp; MLP</dt>
-          <dd>Once non-linear resource decay is captured by the count-weighted empirical DLS curve (<span class="code-tag">dls_resources</span>, <span class="code-tag">par_score_diff</span>), win log-odds are nearly linear. LightGBM (<span class="code-tag">0.3854</span>), XGBoost (<span class="code-tag">0.3846</span>), and weighted MLP (<span class="code-tag">0.3769</span>) all improved over sklearn HGB (<span class="code-tag">0.3961</span>) but trailed L2 LR (<span class="code-tag">0.3682</span>).</dd>
-          <dt>Why Extra Groups (D–G) Were Dropped</dt>
-          <dd>Adding player, venue, home, and form features (stages D–G) increased variance on 70 validation matches (<span class="code-tag">0.3687 &rarr; 0.3841</span>). The 0.003 rule selected the 11-feature <span class="code-tag">B +derived</span> set.</dd>
-          <dt>Weighted Recalibration Check</dt>
-          <dd>5-fold weighted OOF Platt (<span class="code-tag">0.3686</span>) and isotonic (<span class="code-tag">0.3686</span>) recalibration did not improve over raw L2 logistic regression (<span class="code-tag">0.3682</span>).</dd>
-        </dl>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== 6. HELD-OUT TEST RESULTS & ERROR ANALYSIS ==================== -->
-<section id="results" aria-labelledby="results-h">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">6. 2025–2026 Holdout Performance &amp; Error Analysis (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/notebooks/04_final_test.ipynb" target="_blank" rel="noopener">Notebook 04 ↗</a>)</span>
-      <h2 id="results-h">Held-Out Test Evaluation &amp; Error Analysis</h2>
-      <p class="intro" id="results-intro"></p>
-    </div>
-    <div class="table-scroll"><table id="results-table"><caption class="note" style="text-align:left;padding:10px 14px;caption-side:bottom">Lower log loss and Brier score are better. 95% confidence intervals resample whole matches (2,000 replicates). Source: <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/test_table.csv" target="_blank" rel="noopener">results/final/test_table.csv</a>.</caption></table></div>
-    <p id="results-read" class="callout-text"></p>
-    <div class="charts">
-      <figure><h3>Probability Calibration</h3><svg id="cal" role="img" viewBox="0 0 380 340" aria-label="Calibration chart"></svg>
-        <figcaption id="cal-cap"></figcaption></figure>
-      <figure><h3>Log Loss by Over</h3><svg id="byover" role="img" viewBox="0 0 380 340" aria-label="Log loss by over"></svg>
-        <figcaption>Average log loss after each over. Early on uncertainty is high; late in the chase outcomes are mostly decided.</figcaption></figure>
-      <figure><h3>Permutation Feature Importance</h3><svg id="imp" role="img" viewBox="0 0 380 340" aria-label="Feature importance"></svg>
-        <figcaption>Permutation test log-loss increase (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/test_permutation_importance.csv" target="_blank" rel="noopener">CSV</a>). Under collinearity-safe drop-column refitting (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/test_drop_column_importance.csv" target="_blank" rel="noopener">CSV</a>), <span class="code-tag">target_vs_venue_par</span> (+0.0092) and <span class="code-tag">par_score_diff</span> (+0.0021) are most irreplaceable. Predictive, not causal.</figcaption></figure>
-    </div>
-
-    <h3 class="sub-heading" id="ball-bench-meta">Ball-by-Ball Granularity &amp; Modern GBDT Benchmark (131,586 Legal Deliveries)</h3>
-    <div class="table-scroll"><table id="ball-results-table"><caption class="note" style="text-align:left;padding:10px 14px;caption-side:bottom">Evaluated on 15,053 held-out 2025–2026 legal deliveries across 138 matches (refitted on 116,533 deliveries from 2008–2024). Even at 6&times; data scale with monotonic LightGBM &amp; XGBoost, domain-engineered logistic regression achieves the lowest log loss and Brier score. Source: <a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/ball_by_ball_test_table.csv" target="_blank" rel="noopener">ball_by_ball_test_table.csv</a>.</caption></table></div>
-
-    <!-- ERROR ANALYSIS SUBSECTION -->
-    <h3 class="sub-heading">Error Analysis (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/test_match_errors.csv" target="_blank" rel="noopener"><span class="code-tag">test_match_errors.csv</span></a>)</h3>
-    <div class="card-panel" style="margin-bottom:20px">
-      <h3>Representative High-Loss Test Matches (Model beat Rule B in 104 / 138 matches)</h3>
-      <div class="table-scroll">
-        <table class="compact-table">
-          <thead>
-            <tr>
-              <th scope="col">Match</th>
-              <th scope="col">Venue</th>
-              <th scope="col">Target</th>
-              <th scope="col">Outcome</th>
-              <th scope="col">Mean <i>p&#770;</i></th>
-              <th scope="col">Model Loss</th>
-              <th scope="col">Rule B Loss</th>
-              <th scope="col" class="wrap-cell">Failure Mode &amp; Worst Over</th>
-              <th scope="col">Inspect</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>15 Apr 2025</b> &middot; KKR vs PBKS</td>
-              <td>Mullanpur</td>
-              <td>112</td>
-              <td>Lost (95)</td>
-              <td>88.4%</td>
-              <td><b>2.592</b></td>
-              <td>1.894</td>
-              <td class="wrap-cell"><b>Low-target collapse:</b> 62/2 in Ov 7 (<span class="code-tag">p&#770; = 98%</span>, loss <span class="code-tag">3.89</span>) before losing 8 wkts for 33 runs.</td>
-              <td><button type="button" class="btn-jump" data-jump-match="1473468">Load &uarr;</button></td>
-            </tr>
-            <tr>
-              <td><b>24 Mar 2025</b> &middot; DC vs LSG</td>
-              <td>Visakhapatnam</td>
-              <td>210</td>
-              <td>Won (211/9)</td>
-              <td>14.5%</td>
-              <td><b>2.505</b></td>
-              <td>0.919</td>
-              <td class="wrap-cell"><b>Lower-order miracle:</b> Slumped to 7/3 (Ov 2) and 65/5 (Ov 7, <span class="code-tag">p&#770; = 3.2%</span>) before winning by 1 wkt.</td>
-              <td><button type="button" class="btn-jump" data-jump-match="1473441">Load &uarr;</button></td>
-            </tr>
-            <tr>
-              <td><b>11 May 2026</b> &middot; DC vs PBKS</td>
-              <td>Dharamsala</td>
-              <td>211</td>
-              <td>Won</td>
-              <td>21.9%</td>
-              <td><b>1.759</b></td>
-              <td>0.961</td>
-              <td class="wrap-cell"><b>Death-over blitz:</b> Overturned a &lt;15% mid-innings deficit chasing 211.</td>
-              <td><button type="button" class="btn-jump" data-jump-match="1529298">Load &uarr;</button></td>
-            </tr>
-            <tr>
-              <td><b>19 Apr 2025</b> &middot; RR vs LSG</td>
-              <td>Jaipur</td>
-              <td>181</td>
-              <td>Lost (178/5)</td>
-              <td>78.5%</td>
-              <td><b>1.610</b></td>
-              <td>1.591</td>
-              <td class="wrap-cell"><b>Late choke:</b> Reached 156/2 in Ov 17 needing 25 off 18b (<span class="code-tag">p&#770; &gt; 90%</span>), lost by 2 runs.</td>
-              <td><button type="button" class="btn-jump" data-jump-match="1473473">Load &uarr;</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="method-grid">
-      <div class="card-panel">
-        <h3>Error by Required Run Rate</h3>
-        <div class="table-scroll">
-          <table class="compact-table">
-            <thead>
-              <tr>
-                <th scope="col">RRR Bin</th>
-                <th scope="col">Over Rows</th>
-                <th scope="col">Actual Win %</th>
-                <th scope="col">Mean <i>p&#770;</i></th>
-                <th scope="col">Model Loss</th>
-                <th scope="col">Rule B Loss</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>(0, 6]</td><td>225</td><td>93.3%</td><td>96.6%</td><td>0.200</td><td>0.278</td></tr>
-              <tr><td>(6, 8]</td><td>405</td><td>99.5%</td><td>86.1%</td><td>0.164</td><td>0.268</td></tr>
-              <tr><td><b>(8, 10]</b></td><td>564</td><td>80.3%</td><td>62.5%</td><td><b>0.559</b></td><td>0.686</td></tr>
-              <tr><td><b>(10, 12]</b></td><td>618</td><td>42.9%</td><td>35.0%</td><td><b>0.605</b></td><td>0.716</td></tr>
-              <tr><td>(12, 14]</td><td>279</td><td>12.5%</td><td>15.2%</td><td>0.361</td><td>0.546</td></tr>
-              <tr><td>(14, 18]</td><td>182</td><td>3.8%</td><td>8.8%</td><td>0.137</td><td>0.483</td></tr>
-              <tr><td>(&gt; 18]</td><td>161</td><td>0.0%</td><td>1.5%</td><td><b>0.016</b></td><td>0.454</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card-panel">
-        <h3>Error by Wickets Lost</h3>
-        <div class="table-scroll">
-          <table class="compact-table">
-            <thead>
-              <tr>
-                <th scope="col">Wickets Lost</th>
-                <th scope="col">Over Rows</th>
-                <th scope="col">Actual Win %</th>
-                <th scope="col">Mean <i>p&#770;</i></th>
-                <th scope="col">Model Loss</th>
-                <th scope="col">Rule B Loss</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><b>0 wkts</b></td><td>431</td><td>72.4%</td><td>54.8%</td><td><b>0.508</b></td><td>0.586</td></tr>
-              <tr><td>1–2 wkts</td><td>930</td><td>66.3%</td><td>60.9%</td><td>0.374</td><td>0.528</td></tr>
-              <tr><td>3–4 wkts</td><td>635</td><td>53.1%</td><td>47.2%</td><td>0.383</td><td>0.536</td></tr>
-              <tr><td>5–6 wkts</td><td>308</td><td>30.8%</td><td>26.1%</td><td>0.301</td><td>0.507</td></tr>
-              <tr><td>7 wkts</td><td>63</td><td>14.3%</td><td>14.5%</td><td>0.314</td><td>0.621</td></tr>
-              <tr><td>8–9 wkts</td><td>67</td><td>4.5%</td><td>6.2%</td><td><b>0.088</b></td><td>0.519</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="card-panel" style="margin-top:20px">
-      <h3>Season &amp; Target Shift Breakdown (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/results/final/test_by_season.csv" target="_blank" rel="noopener"><span class="code-tag">test_by_season.csv</span></a>)</h3>
-      <div class="table-scroll">
-        <table class="compact-table">
-          <thead>
-            <tr>
-              <th scope="col">Evaluation Slice</th>
-              <th scope="col">Rows (Matches)</th>
-              <th scope="col">Model Loss</th>
-              <th scope="col">Rule B Loss</th>
-              <th scope="col">Gain vs Rule B</th>
-              <th scope="col">Model Brier</th>
-              <th scope="col">Model Acc</th>
-              <th scope="col" class="wrap-cell">Takeaway</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>2025 Season</b></td>
-              <td>1,202 (68)</td>
-              <td>0.4214</td>
-              <td>0.5911</td>
-              <td><b>&minus;0.1697</b></td>
-              <td>0.1353</td>
-              <td>80.12%</td>
-              <td class="wrap-cell">Contains the two largest test upsets (KKR 95 all out; DC 1-wkt win).</td>
-            </tr>
-            <tr class="final">
-              <td><b>2026 Season</b></td>
-              <td>1,232 (70)</td>
-              <td><b>0.3406</b></td>
-              <td>0.4894</td>
-              <td><b>&minus;0.1488</b></td>
-              <td><b>0.1079</b></td>
-              <td><b>84.58%</b></td>
-              <td class="wrap-cell">Best season performance, two years past the training window.</td>
-            </tr>
-            <tr>
-              <td><b>Target &le; 166</b> (&le; Train Med)</td>
-              <td>584 (24.0%)</td>
-              <td>0.3353</td>
-              <td>0.4874</td>
-              <td><b>&minus;0.1521</b></td>
-              <td>&mdash;</td>
-              <td>&mdash;</td>
-              <td class="wrap-cell">Low targets; chasing team heavily favored unless early wickets fall.</td>
-            </tr>
-            <tr>
-              <td><b>Target 167–203</b> (50–90% Pct)</td>
-              <td>933 (38.3%)</td>
-              <td>0.4155</td>
-              <td>0.5540</td>
-              <td><b>&minus;0.1385</b></td>
-              <td>&mdash;</td>
-              <td>&mdash;</td>
-              <td class="wrap-cell">Competitive modern par chases with highest mid-innings uncertainty.</td>
-            </tr>
-            <tr>
-              <td><b>Target &gt; 203</b> (&gt; 90th Pct)</td>
-              <td>917 (37.7%)</td>
-              <td>0.3763</td>
-              <td>0.5583</td>
-              <td><b>&minus;0.1820</b></td>
-              <td>&mdash;</td>
-              <td>&mdash;</td>
-              <td class="wrap-cell">Higher 200+ chase success explains mild under-confidence (slope 1.19, intercept +0.61).</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ==================== 7. CONCLUSION, LIMITATIONS & REPRODUCIBILITY ==================== -->
-<section id="limits" aria-labelledby="limits-h">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="kicker">7. Conclusion, Limitations &amp; Reproducibility</span>
-      <h2 id="limits-h">Conclusion, Limitations &amp; How to Reproduce</h2>
-    </div>
-
-    <div class="card-panel" style="margin-bottom:20px">
-      <h3>Conclusion</h3>
-      <ul class="tight">
-        <li><b>Decisive Improvement Over the Broadcast Rule:</b> On 138 held-out 2025–2026 matches (2,434 overs), the 11-feature L2 logistic regression (<span class="code-tag">B +derived</span>) achieved <b>0.3805</b> log loss (<b>0.1214</b> Brier, <b>82.37%</b> accuracy) vs. <b>0.5396</b> for the <span class="code-tag">CRR &ge; RRR</span> rule—a paired gain of <b>&minus;0.1586</b> (<span class="code-tag">95% CI [&minus;0.2134, &minus;0.0997]</span>, winning <b>75.4%</b> of matches), and <b>0.3820–0.3847</b> across 15,053 ball-by-ball test deliveries.</li>
-        <li><b>Domain Features Beat Complex Models:</b> Encoding count-weighted DLS resource depletion (<span class="code-tag">dls_resources</span>, <span class="code-tag">par_score_diff</span>) and venue-par adjustments (<span class="code-tag">target_vs_venue_par</span>) let a simple linear model beat LightGBM (<span class="code-tag">0.3854</span>), XGBoost (<span class="code-tag">0.3846</span>), sklearn HGB (<span class="code-tag">0.3961</span>), and a weighted MLP (<span class="code-tag">0.3769</span>) without post-hoc recalibration.</li>
-      </ul>
-    </div>
-
-    <div class="method-grid">
-      <div class="card-panel">
-        <h3>Scope &amp; Limitations</h3>
-        <ul class="tight" id="limits-list"></ul>
-      </div>
-      <div class="card-panel">
-        <h3>Reproduction Steps &amp; CI (<a href="https://github.com/tashakaggarwal/es335-iplpredictor/blob/main/README.md" target="_blank" rel="noopener">README.md ↗</a>)</h3>
-        <ol class="steps" style="font-size:0.9rem;margin-bottom:10px">
-          <li><span class="code-tag">pip install -e ".[dev]"</span> &amp; <span class="code-tag">python scripts/download_data.py</span></li>
-          <li>Run full reproducible pipeline: <span class="code-tag">python -m ipl_winprob.pipeline</span> (parses 1,243 JSONs, fits DLS curve, runs 60-match leakage audit, benchmarks LR/HGB/LightGBM/XGBoost/MLP + 131k ball-by-ball deliveries, exports <span class="code-tag">site_data.json</span>)</li>
-          <li>Verify automated tests &amp; Python&ndash;JS inference parity: <span class="code-tag">pytest &amp;&amp; ruff check src scripts tests</span></li>
-          <li>Preview locally: <span class="code-tag">python -m http.server 8000</span></li>
-        </ol>
-        <p class="note"><b>AI &amp; Data Disclosure:</b> AI tools assisted with frontend UI/SVG scaffolding and player-name mapping boilerplate; all parsing, leakage checks, modeling, and evaluation are verified via automated <span class="code-tag">pytest</span> &amp; GitHub Actions CI. Code under MIT License; data from <a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet</a> (CC BY 4.0); DLS form after Duckworth &amp; Lewis (1998).</p>
-      </div>
-    </div>
-  </div>
-</section>
 </main>
 
 <footer>
-  <div class="wrap" id="footer"></div>
+  <div class="wrap" id="footer">
+    <p>IPL 2027 Chase Win Probability Predictor &middot; Historical IPL ball-by-ball data from <a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet (CC BY 4.0)</a>.</p>
+  </div>
 </footer>
 
 <script src="site/inference.js"></script>
