@@ -730,3 +730,165 @@ footer {
   text-align: right;
 }
 
+/* Next-over sensitivity strip */
+.sens-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--pitch);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.sens-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.sens-title {
+  font-family: var(--display);
+  font-weight: 750;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+.sens-sub {
+  font-family: var(--display);
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+.sens-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 520px) {
+  .sens-strip { grid-template-columns: 1fr; }
+}
+.sens-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 9px;
+  min-height: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.sens-pill:hover {
+  border-color: var(--live-chaser-color, var(--outfield));
+  transform: translateY(-1px);
+}
+.sens-pill-lbl {
+  font-family: var(--display);
+  font-size: 0.73rem;
+  font-weight: 650;
+  color: var(--ink-soft);
+  line-height: 1.2;
+}
+.sens-pill-val {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 1.02rem;
+}
+.sens-delta {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.sens-delta.is-pos { color: var(--outfield); }
+.sens-delta.is-neg { color: var(--ball); }
+.sens-delta.is-flat { color: var(--ink-soft); }
+
+/* Bowling quota tracker & dugout batting depth */
+.live-depth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .live-depth-grid { grid-template-columns: 1fr; }
+}
+.quota-list,
+.dugout-list {
+  display: flex;
+  flex-direction: column;
+}
+.quota-row,
+.dugout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--line) 75%, transparent);
+  font-family: var(--display);
+  font-size: 0.87rem;
+}
+.quota-row:last-child,
+.dugout-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.quota-row.is-done {
+  opacity: 0.58;
+}
+.quota-name,
+.dugout-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--ink);
+  min-width: 0;
+}
+.dugout-pos {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  min-width: 26px;
+}
+.quota-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.q-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+}
+.q-dot.used {
+  border-color: transparent;
+}
+.quota-meta,
+.dugout-meta {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.mini-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  line-height: 1.3;
+}
+
+

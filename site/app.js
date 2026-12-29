@@ -997,6 +997,253 @@ function drawLiveWorm() {
   renderWormSVG(svg, LIVE.chaser, LIVE.bowler, cCol, bCol, wormOvers, wormOvers.length, true, "live-clip");
 }
 
+function simulateNextOverScenario(ovRuns, ovWkts, ovBounds) {
+  const nextOv = LIVE.overs.length + 1;
+  const prev = LIVE.overs.length ? LIVE.overs[LIVE.overs.length - 1] : { runs: 0, wkts: 0, bslw: 0, bat1: 0, bat2: 1, bowler: 0, imp_chase: 0, imp_bowl: 0 };
+  const wktsClamped = clamp(ovWkts, 0, Math.max(0, 10 - prev.wkts));
+  const bat1 = clamp(+$("lo-bat1").value || prev.bat1 || 0, 0, 11);
+  let bat2 = clamp(+$("lo-bat2").value || prev.bat2 || 1, 0, 11);
+  if (wktsClamped > 0) {
+    bat2 = clamp(prev.wkts + wktsClamped + 1, 2, 11);
+  }
+  const bowler = $("lo-bowler") ? clamp(+$("lo-bowler").value || 0, 0, 11) : 0;
+  const imp_chase = ($("lo-imp-chase").checked || bat1 === 11 || bat2 === 11) ? 1 : 0;
+  const imp_bowl = ($("lo-imp-bowl").checked || bowler === 11) ? 1 : 0;
+
+  const baseBalls = (LIVE._ballsByBatter || new Array(12).fill(0)).slice();
+  const baseRuns = (LIVE._runsByBatter || new Array(12).fill(0)).slice();
+  const baseBowled = (LIVE._oversByBowler || new Array(12).fill(0)).slice();
+  const sr1 = (LIVE.xi[bat1] && Number(LIVE.xi[bat1].sr)) || 125.0;
+  const sr2 = (LIVE.xi[bat2] && Number(LIVE.xi[bat2].sr)) || 125.0;
+  const w1 = sr1 / Math.max(1, sr1 + sr2);
+  let bslw;
+  if (wktsClamped === 0) {
+    bslw = prev.bslw + 6;
+    baseBalls[bat1] = (baseBalls[bat1] || 0) + 3;
+    baseBalls[bat2] = (baseBalls[bat2] || 0) + 3;
+    baseRuns[bat1] = (baseRuns[bat1] || 0) + ovRuns * w1;
+    baseRuns[bat2] = (baseRuns[bat2] || 0) + ovRuns * (1 - w1);
+  } else {
+    bslw = 3;
+    baseBalls[bat1] = (baseBalls[bat1] || 0) + (wktsClamped === 1 ? 4 : 2);
+    baseBalls[bat2] = (baseBalls[bat2] || 0) + 2;
+    baseRuns[bat1] = (baseRuns[bat1] || 0) + ovRuns * 0.65;
+    baseRuns[bat2] = (baseRuns[bat2] || 0) + ovRuns * 0.35;
+  }
+  baseBowled[bowler] = (baseBowled[bowler] || 0) + 1;
+
+  const entry = {
+    over: nextOv, ov_runs: ovRuns, ov_wkts: wktsClamped, ov_bounds: ovBounds,
+    runs: prev.runs + ovRuns, wkts: prev.wkts + wktsClamped, bslw,
+    bat1, bat2, bowler,
+    bat1_balls: baseBalls[bat1], bat2_balls: baseBalls[bat2],
+    bat1_runs: baseRuns[bat1], bat2_runs: baseRuns[bat2],
+    oversByBowler: baseBowled,
+    imp_chase, imp_bowl,
+  };
+  return computeOverPrediction(LIVE.overs, entry, LIVE);
+}
+
+function renderNextOverSensitivity(parent, baseP, cCol, bCol) {
+  if (isChaseFinished()) return;
+  const nextOv = LIVE.overs.length + 1;
+  const parRuns = clamp(Math.round(LIVE.target / 20), 6, 13);
+  const scenarios = [
+    { title: "Wicket + Tight", runs: 4, wkts: 1, bounds: 0, sub: "4/1" },
+    { title: "Par Over", runs: parRuns, wkts: 0, bounds: 1, sub: parRuns + "/0" },
+    { title: "Big Over", runs: 18, wkts: 0, bounds: 3, sub: "18/0" },
+  ];
+
+  const box = document.createElement("div");
+  box.className = "sens-box";
+  const head = document.createElement("div");
+  head.className = "sens-head";
+  const t = document.createElement("span");
+  t.className = "sens-title";
+  t.textContent = "Next-Over Sensitivity (Over " + nextOv + ")";
+  const hint = document.createElement("span");
+  hint.className = "sens-sub";
+  hint.textContent = "click to fill";
+  head.append(t, hint);
+  box.appendChild(head);
+
+  const strip = document.createElement("div");
+  strip.className = "sens-strip";
+  scenarios.forEach((sc) => {
+    const res = simulateNextOverScenario(sc.runs, sc.wkts, sc.bounds);
+    const deltaPts = Math.round((res.p - baseP) * 100);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sens-pill";
+    btn.title = "Fill Over " + nextOv + " form with " + sc.runs + " runs, " + sc.wkts + " wicket, " + sc.bounds + " boundaries";
+    btn.addEventListener("click", () => {
+      $("lo-runs").value = sc.runs;
+      $("lo-wkts").value = sc.wkts;
+      $("lo-bounds").value = sc.bounds;
+      onOverWicketsChanged();
+    });
+
+    const lbl = document.createElement("span");
+    lbl.className = "sens-pill-lbl";
+    lbl.textContent = sc.title + " (" + sc.sub + ")";
+
+    const valRow = document.createElement("span");
+    valRow.className = "sens-pill-val";
+    const probSpan = document.createElement("strong");
+    probSpan.textContent = pct(res.p) + "%";
+    probSpan.style.color = res.p >= 0.5 ? cCol : bCol;
+
+    const deltaSpan = document.createElement("span");
+    deltaSpan.className = "sens-delta " + (deltaPts > 0 ? "is-pos" : deltaPts < 0 ? "is-neg" : "is-flat");
+    deltaSpan.textContent = (deltaPts > 0 ? "+" : deltaPts < 0 ? "−" : "") + Math.abs(deltaPts) + "%";
+    valRow.append(probSpan, deltaSpan);
+
+    btn.append(lbl, valRow);
+    strip.appendChild(btn);
+  });
+
+  box.appendChild(strip);
+  parent.appendChild(box);
+}
+
+function renderDepthAndQuotas(o, cCol, bCol) {
+  const host = $("live-depth-grid");
+  if (!host) return;
+  host.replaceChildren();
+
+  /* 1. Bowling Quota Tracker */
+  const bowlCard = document.createElement("div");
+  bowlCard.className = "live-stat-card depth-card";
+  const bHead = document.createElement("div");
+  bHead.className = "live-stat-head";
+  bHead.textContent = LIVE.bowler + " — Bowling Quota Tracker";
+  bHead.style.color = bCol;
+  bowlCard.appendChild(bHead);
+
+  const oversByBowler = LIVE.overs.length ? (LIVE._oversByBowler || new Array(12).fill(0)) : new Array(12).fill(0);
+  const maxBowlIdx = (o.imp_bowl || (oversByBowler[11] || 0) > 0) ? 12 : 11;
+  const bowlItems = [];
+  for (let idx = 0; idx < maxBowlIdx; idx++) {
+    const slot = LIVE.bowl_xi && LIVE.bowl_xi[idx];
+    if (!slot) continue;
+    const bowled = oversByBowler[idx] || 0;
+    const balls = Number(slot.balls) || 0;
+    bowlItems.push({ idx, name: slot.name, econ: Number(slot.econ) || 8.32, balls, bowled, left: Math.max(0, 4 - bowled) });
+  }
+  const frontline = bowlItems.filter((b) => b.bowled > 0 || b.balls >= 60);
+  const restBowlers = bowlItems.filter((b) => !frontline.includes(b)).sort((a, b) => b.balls - a.balls);
+  const displayBowlers = [...frontline, ...restBowlers.slice(0, Math.max(0, 6 - frontline.length))]
+    .sort((a, b) => (b.bowled > 0 ? 1 : 0) - (a.bowled > 0 ? 1 : 0) || a.econ - b.econ)
+    .slice(0, 7);
+
+  const qList = document.createElement("div");
+  qList.className = "quota-list";
+  displayBowlers.forEach((b) => {
+    const row = document.createElement("div");
+    row.className = "quota-row" + (b.left === 0 ? " is-done" : "");
+
+    const nameWrap = document.createElement("div");
+    nameWrap.className = "quota-name";
+    const nm = document.createElement("span");
+    nm.textContent = b.name;
+    nameWrap.appendChild(nm);
+    if (b.idx === 11) {
+      const badge = document.createElement("span");
+      badge.className = "mini-tag";
+      badge.textContent = "IMP";
+      nameWrap.appendChild(badge);
+    }
+
+    const dots = document.createElement("div");
+    dots.className = "quota-dots";
+    dots.setAttribute("aria-label", b.bowled + " of 4 overs bowled");
+    for (let k = 0; k < 4; k++) {
+      const dot = document.createElement("span");
+      dot.className = "q-dot" + (k < b.bowled ? " used" : "");
+      if (k < b.bowled) dot.style.background = bCol;
+      dots.appendChild(dot);
+    }
+
+    const meta = document.createElement("span");
+    meta.className = "quota-meta";
+    meta.textContent = (b.left === 0 ? "Done" : b.left + " ov left") + " · Econ " + f2(b.econ, 2);
+
+    row.append(nameWrap, dots, meta);
+    qList.appendChild(row);
+  });
+  bowlCard.appendChild(qList);
+
+  /* 2. Dugout Batting Depth Review */
+  const batCard = document.createElement("div");
+  batCard.className = "live-stat-card depth-card";
+  const batHead = document.createElement("div");
+  batHead.className = "live-stat-head";
+  batHead.textContent = LIVE.chaser + " — Dugout Batting Depth";
+  batHead.style.color = cCol;
+  batCard.appendChild(batHead);
+
+  const battersAvg = (DATA.whatif && DATA.whatif.batters_avg) || {};
+  const seenIdx = new Set([o.bat1, o.bat2]);
+  for (let k = 0; k < Math.min(12, o.wkts + 2); k++) seenIdx.add(k);
+  LIVE.overs.forEach((x) => { seenIdx.add(x.bat1); seenIdx.add(x.bat2); });
+
+  const dugout = [];
+  const maxBatIdx = o.imp_chase ? 12 : 11;
+  for (let idx = 0; idx < maxBatIdx; idx++) {
+    if (!seenIdx.has(idx) && LIVE.xi[idx]) {
+      const slot = LIVE.xi[idx];
+      const avg = slot.name in battersAvg ? Number(battersAvg[slot.name]) : 20.0;
+      const sr = Number(slot.sr) || 125.0;
+      dugout.push({ idx, name: slot.name, avg, sr });
+    }
+  }
+  const top3Set = new Set(
+    dugout.slice().sort((a, b) => b.avg - a.avg).slice(0, 3).map((x) => x.idx)
+  );
+
+  if (!dugout.length) {
+    const empty = document.createElement("p");
+    empty.className = "note";
+    empty.style.marginTop = "6px";
+    empty.textContent = "No batters remaining in the dugout.";
+    batCard.appendChild(empty);
+  } else {
+    const dList = document.createElement("div");
+    dList.className = "dugout-list";
+    dugout.forEach((b) => {
+      const row = document.createElement("div");
+      row.className = "dugout-row";
+
+      const left = document.createElement("div");
+      left.className = "dugout-name";
+      const pos = document.createElement("span");
+      pos.className = "dugout-pos";
+      pos.textContent = b.idx < 11 ? "#" + (b.idx + 1) : "IMP";
+      const nm = document.createElement("span");
+      nm.textContent = b.name;
+      left.append(pos, nm);
+      if (top3Set.has(b.idx)) {
+        const badge = document.createElement("span");
+        badge.className = "mini-tag top3-tag";
+        badge.style.borderColor = cCol;
+        badge.style.color = cCol;
+        badge.textContent = "Top 3";
+        left.appendChild(badge);
+      }
+
+      const stats = document.createElement("span");
+      stats.className = "dugout-meta";
+      stats.textContent = "Avg " + f2(b.avg, 1) + " · SR " + f2(b.sr, 1);
+
+      row.append(left, stats);
+      dList.appendChild(row);
+    });
+    batCard.appendChild(dList);
+  }
+
+  host.append(bowlCard, batCard);
+}
+
 function drawLiveState() {
   const s = $("live-state");
   if (!s || !LIVE) return;
@@ -1047,6 +1294,7 @@ function drawLiveState() {
   if (o.contributions && o.contributions.length && !o.decided) {
     renderAttributionBars(s, o.contributions, cCol, bCol, "Why " + pct(o.p) + "%? Top drivers", 6);
   }
+  renderNextOverSensitivity(s, o.p, cCol, bCol);
 
   const groupsWrap = $("live-stats-grid");
   if (!groupsWrap) return;
@@ -1121,6 +1369,8 @@ function drawLiveState() {
     ["Target vs par", [vParDiffStr + " vs venue par (" + f2(ctx.venue_par, 1) + ")", diffStr + " vs season avg"]],
     ["Team form (last 5)", ["Chaser " + f2(ctx.chaser_form, 2) + " (" + ctx.chaser_wins + "/5)", "Bowler " + f2(ctx.bowler_form, 2) + " (" + ctx.bowler_wins + "/5)"]],
   ]);
+
+  renderDepthAndQuotas(o, cCol, bCol);
 }
 
 function drawLiveLog() {
