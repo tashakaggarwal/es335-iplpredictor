@@ -36,6 +36,7 @@ from .models import (
     weighted_oof_recalibrate,
 )
 from .parse import build_serving_player_profiles, parse_directory
+from .squads_2027 import apply_ipl_2027_squads
 
 MAIN_GROUPS = ["core", "derived", "phase", "momentum"]
 MAIN_FEATURES = [f for g in MAIN_GROUPS for f in FEATURE_GROUPS[g]]
@@ -84,7 +85,7 @@ def run_pipeline(
 
     print("[2/6] Building unified serving player profiles (zero training-serving skew) ...")
     full_name_map = _load_full_name_map(repo_root)
-    profiles = build_serving_player_profiles(raw_dir, full_name_map=full_name_map)
+    profiles = apply_ipl_2027_squads(build_serving_player_profiles(raw_dir, full_name_map=full_name_map))
     (parsed_dir / "player_profiles.json").write_text(json.dumps(profiles, indent=2), encoding="utf-8")
 
     print("[3/6] Engineering features, fitting count-weighted DLS curve & running temporal leakage audit ...")

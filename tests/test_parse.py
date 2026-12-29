@@ -162,3 +162,30 @@ def test_serving_profiles_match_training_shrinkage(tmp_path: Path):
     assert prof["batters"]["B1"] == pytest.approx(expected_sr)
     assert prof["batters_bpd"]["B1"] == pytest.approx(expected_bpd)
     assert prof["batters_avg"]["B1"] == pytest.approx(expected_avg)
+
+
+def test_ipl_2027_squads_and_site_data_integrity():
+    from ipl_winprob.squads_2027 import IPL_2027_SQUADS, apply_ipl_2027_squads
+
+    prof = apply_ipl_2027_squads({"league_prior_econ": 8.316, "league_prior_wkt": 0.04732})
+    assert len(prof["team_squads"]) == 10
+    for team, squad in IPL_2027_SQUADS.items():
+        assert len(prof["rosters"][team]) == 12
+        assert len(prof["bowl_rosters"][team]) == 12
+        assert set(prof["rosters"][team]).issubset(squad)
+        assert set(prof["bowl_rosters"][team]).issubset(squad)
+
+    site_path = Path(__file__).resolve().parent.parent / "site" / "data" / "site_data.json"
+    if site_path.exists():
+        site = json.loads(site_path.read_text(encoding="utf-8"))
+        whatif = site["whatif"]
+        for team, squad in IPL_2027_SQUADS.items():
+            assert whatif["team_squads"][team] == squad
+            for player in squad:
+                assert player in whatif["batters"], f"Missing batters stat for {player}"
+                assert player in whatif["batters_bpd"], f"Missing batters_bpd stat for {player}"
+                assert player in whatif["batters_avg"], f"Missing batters_avg stat for {player}"
+                assert player in whatif["bowlers_econ"], f"Missing bowlers_econ stat for {player}"
+                assert player in whatif["bowlers_wkt"], f"Missing bowlers_wkt stat for {player}"
+                assert player in whatif["bowlers_balls"], f"Missing bowlers_balls stat for {player}"
+

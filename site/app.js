@@ -408,7 +408,7 @@ function drawState() {
 }
 
 /* ---------- live match predictor (full 39-feature model, raw inputs only) ---------- */
-const LIVE_STORAGE_KEY = "es335_live_match_v4";
+const LIVE_STORAGE_KEY = "es335_live_match_v5";
 let LIVE = null;
 
 function evalFullModelDetailed(featMap, useLive39 = false) {
