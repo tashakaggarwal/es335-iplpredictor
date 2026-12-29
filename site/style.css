@@ -891,4 +891,163 @@ footer {
   line-height: 1.3;
 }
 
+/* Ball-by-ball scorer pad */
+.sens-strip-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  .sens-strip-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.scorer-crease-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+@media (max-width: 600px) {
+  .scorer-crease-grid { grid-template-columns: 1fr; }
+  .swap-wrap { justify-self: start; }
+}
+.swap-wrap {
+  display: flex;
+  align-items: center;
+  padding-bottom: 1px;
+}
+.swap-btn {
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  border-radius: 6px;
+}
+.scorer-bowler-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.this-over-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  background: var(--pitch);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.this-over-lbl {
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.this-over-bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ball-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 750;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.ball-bubble.is-dot { color: var(--ink-soft); }
+.ball-bubble.is-four { background: color-mix(in srgb, var(--outfield) 18%, var(--paper)); border-color: var(--outfield); color: var(--outfield); }
+.ball-bubble.is-six { background: var(--outfield); border-color: var(--outfield); color: #fff; }
+.ball-bubble.is-wkt { background: var(--ball); border-color: var(--ball); color: #fff; }
+.ball-bubble.is-extra { background: color-mix(in srgb, var(--dusk) 16%, var(--paper)); border-color: var(--dusk); color: var(--dusk); }
+
+.ball-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ball-pad-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 640px) {
+  .ball-pad-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ball-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 4px;
+  min-height: 52px;
+  border-radius: 8px;
+  background: var(--pitch);
+  border: 1px solid var(--line);
+  transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.ball-btn b {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.ball-btn span {
+  font-family: var(--display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.ball-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--live-chaser-color, var(--outfield));
+}
+.ball-btn.is-four {
+  background: color-mix(in srgb, var(--outfield) 14%, var(--pitch));
+  border-color: color-mix(in srgb, var(--outfield) 50%, var(--line));
+}
+.ball-btn.is-four b { color: var(--outfield); }
+.ball-btn.is-six {
+  background: var(--outfield);
+  border-color: var(--outfield);
+  color: #fff;
+}
+.ball-btn.is-six span { color: rgba(255, 255, 255, 0.85); }
+.ball-btn.is-wkt {
+  background: var(--ball);
+  border-color: var(--ball);
+  color: #fff;
+}
+.ball-btn.is-wkt span { color: rgba(255, 255, 255, 0.88); }
+.ball-btn.is-wkt-alt {
+  background: color-mix(in srgb, var(--ball) 14%, var(--pitch));
+  border-color: color-mix(in srgb, var(--ball) 50%, var(--line));
+}
+.ball-btn.is-wkt-alt b { color: var(--ball); }
+.ball-btn.is-extra {
+  min-height: 44px;
+  padding: 6px 4px;
+}
+.ball-btn.is-extra b { font-size: 0.92rem; color: var(--dusk); }
+
+
 

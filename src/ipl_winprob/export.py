@@ -450,6 +450,7 @@ def export_production_site_data(
     site = {
         "meta": {
             "season": 2027,
+            "granularity": "ball_by_ball",
             "model": "logreg",
             "n_features": len(feats_11),
             "n_live_features": len(ALL_FEATURES),

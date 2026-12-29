@@ -45,22 +45,23 @@ def run_pipeline(
     for d in (parsed_dir, feat_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    print("[1/4] Parsing Cricsheet IPL JSON archive (all seasons) ...")
-    overs_df, first_df, log_df, _ = parse_directory(raw_dir, include_balls=False)
+    print("[1/4] Parsing Cricsheet IPL JSON archive (ball-by-ball, all seasons) ...")
+    overs_df, first_df, log_df, balls_df = parse_directory(raw_dir, include_balls=True)
     overs_df.to_csv(parsed_dir / "overs.csv", index=False)
+    balls_df.to_csv(parsed_dir / "balls.csv", index=False)
     first_df.to_csv(parsed_dir / "first_innings_states.csv", index=False)
     log_df.to_csv(parsed_dir / "match_log.csv", index=False)
-    min_s, max_s = int(overs_df["season"].min()), int(overs_df["season"].max())
-    print(f"      Kept {overs_df['match_id'].nunique()} matches ({min_s}-{max_s}) | {len(overs_df)} over rows")
+    min_s, max_s = int(balls_df["season"].min()), int(balls_df["season"].max())
+    print(f"      Kept {balls_df['match_id'].nunique()} matches ({min_s}-{max_s}) | {len(balls_df):,} ball-by-ball rows")
 
     print("[2/4] Building player serving profiles & applying official IPL 2027 squads ...")
     full_name_map = _load_full_name_map(repo_root)
     profiles = apply_ipl_2027_squads(build_serving_player_profiles(raw_dir, full_name_map=full_name_map))
     (parsed_dir / "player_profiles.json").write_text(json.dumps(profiles, indent=2), encoding="utf-8")
 
-    print("[3/4] Engineering features across all seasons & fitting full-data DLS curve ...")
+    print("[3/4] Engineering ball-by-ball features across all seasons & fitting full-data DLS curve ...")
     feat_df, dls_params = build_features(
-        overs_df,
+        balls_df,
         first_df,
         dls_fit_before_season=max_s + 1,
         verify_leakage=True,
@@ -68,7 +69,7 @@ def run_pipeline(
     feat_df.to_csv(feat_dir / "features_all.csv", index=False)
     (feat_dir / "dls_params.json").write_text(json.dumps(dls_params, indent=2), encoding="utf-8")
 
-    print("[4/4] Tuning regularization via grouped CV & fitting final models on 100% of data ...")
+    print("[4/4] Tuning regularization via grouped CV & fitting ball-by-ball models on 100% of data ...")
     y_all = feat_df[LABEL].to_numpy()
     groups_all = feat_df["match_id"].to_numpy()
     w_all = recency_weights(feat_df["season"].to_numpy(), decay=recency_decay)

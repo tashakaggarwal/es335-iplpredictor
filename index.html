@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IPL 2027 Win Probability Predictor</title>
-<meta name="description" content="Real-time over-by-over second-innings win probability predictor for IPL 2027 with official squads, venue par adjustments, DLS resource curves, and live feature attributions.">
+<title>IPL 2027 Ball-by-Ball Win Probability Predictor</title>
+<meta name="description" content="Real-time ball-by-ball second-innings win probability predictor for IPL 2027 with official squads, venue par adjustments, DLS resource curves, and live feature attributions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
       <b>IPL 2027 Win Predictor</b>
     </div>
     <nav aria-label="Sections">
-      <a href="#live">Live Predictor</a>
+      <a href="#live">Live Ball-by-Ball</a>
       <a href="#whatif">Scenario Simulator</a>
       <button type="button" id="theme-toggle" class="theme-btn" title="Toggle Day / Night match theme" aria-label="Toggle Day / Night match theme">
         <svg class="icon-sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -42,23 +42,23 @@
 
 <main>
 <div class="wrap hero">
-  <span class="kicker">Indian Premier League 2027 &mdash; Live Chase Win Probability</span>
+  <span class="kicker">Indian Premier League 2027 &mdash; Ball-by-Ball Chase Win Probability</span>
   <h1>IPL 2027 Win Predictor</h1>
-  <p class="lede" id="lede">Track any IPL 2027 run chase over by over with official 2027 squads, customizable Playing 11s &amp; Impact Players, venue-adjusted DLS resource curves, and real-time feature attributions &mdash; or test quick match scenarios below.</p>
+  <p class="lede" id="lede">Score any IPL 2027 run chase ball by ball with 1-tap delivery buttons, official 2027 squads, automatic strike rotation &amp; bowling quota tracking, venue-adjusted DLS curves, and live feature attributions.</p>
   <div class="hero-links">
-    <a class="pill-link primary-pill" href="#live">Live Match Predictor</a>
+    <a class="pill-link primary-pill" href="#live">Live Ball-by-Ball Scorer</a>
     <a class="pill-link" href="#whatif">Scenario Simulator</a>
   </div>
   <div id="app-error" class="err" hidden style="margin-top:16px"></div>
 </div>
 
-<!-- ==================== LIVE MATCH PREDICTOR ==================== -->
+<!-- ==================== LIVE BALL-BY-BALL PREDICTOR ==================== -->
 <section id="live" aria-labelledby="live-h">
   <div class="wrap">
     <div class="section-head">
-      <span class="kicker">Over-by-Over Match Tracker (39-Feature Live Model)</span>
+      <span class="kicker">Ball-by-Ball Match Tracker (39-Feature Live Model)</span>
       <h2 id="live-h">Live Match Predictor</h2>
-      <p class="intro">Pick the IPL 2027 teams, venue, target, and Playing 11 (plus Impact Player), then log runs, wickets, boundaries, batters, and bowler after each over to plot the live win probability trajectory and top drivers.</p>
+      <p class="intro">Configure the IPL 2027 teams, venue, target, and Playing 11 (plus Impact Player), then tap each delivery as it happens to update win probability, top drivers, bowling quotas, and dugout depth in real time.</p>
     </div>
 
     <details class="live-setup" id="live-setup-box" open>
@@ -103,55 +103,73 @@
       <div>
         <div class="live-entry-card">
           <div class="live-entry-head">
-            <h3 id="live-over-title">Update after Over 1</h3>
+            <h3 id="live-over-title">Ball 0.1 (Target 185)</h3>
             <div class="live-entry-actions">
-              <button type="button" id="btn-undo-over" disabled>Undo last over</button>
-              <button type="button" id="btn-reset-live" class="btn-danger">Reset overs</button>
+              <button type="button" id="btn-undo-ball" disabled>Undo last ball</button>
+              <button type="button" id="btn-reset-live" class="btn-danger">Reset innings</button>
             </div>
           </div>
-          <div class="live-form-grid" id="live-form-grid">
+
+          <div class="scorer-crease-grid">
             <div class="form-item">
-              <label for="lo-runs">Runs in this over</label>
-              <input type="number" id="lo-runs" min="0" max="45" value="8">
+              <label for="lb-striker">Striker</label>
+              <select id="lb-striker"></select>
+            </div>
+            <div class="swap-wrap">
+              <button type="button" id="btn-swap-strike" class="swap-btn" title="Swap strike" aria-label="Swap striker and non-striker">&#8644;</button>
             </div>
             <div class="form-item">
-              <label for="lo-wkts">Wickets in this over</label>
-              <input type="number" id="lo-wkts" min="0" max="6" value="0">
+              <label for="lb-nonstriker">Non-striker</label>
+              <select id="lb-nonstriker"></select>
             </div>
-            <div class="form-item">
-              <label for="lo-bounds">Boundaries (4s + 6s)</label>
-              <input type="number" id="lo-bounds" min="0" max="7" value="1">
+          </div>
+
+          <div class="scorer-bowler-row">
+            <div class="form-item" style="flex:1;min-width:220px">
+              <label for="lb-bowler">Current bowler</label>
+              <select id="lb-bowler"></select>
             </div>
             <div class="form-item">
               <label>Impact Player used</label>
               <div class="impact-row">
-                <label class="check"><input type="checkbox" id="lo-imp-chase"> Chaser</label>
-                <label class="check"><input type="checkbox" id="lo-imp-bowl"> Bowler</label>
+                <label class="check"><input type="checkbox" id="lb-imp-chase"> Chaser</label>
+                <label class="check"><input type="checkbox" id="lb-imp-bowl"> Bowler</label>
               </div>
             </div>
-            <div class="form-item span-2">
-              <label for="lo-bat1">Striker (end of over)</label>
-              <select id="lo-bat1"></select>
+          </div>
+
+          <div class="this-over-bar">
+            <span class="this-over-lbl" id="this-over-lbl">This over (Over 1)</span>
+            <div class="this-over-bubbles" id="this-over-strip"></div>
+          </div>
+
+          <div class="ball-pad" id="ball-pad" role="group" aria-label="Record delivery">
+            <div class="ball-pad-row primary-pad">
+              <button type="button" class="ball-btn is-dot" data-ball="0"><b>0</b><span>Dot</span></button>
+              <button type="button" class="ball-btn" data-ball="1"><b>1</b><span>Run</span></button>
+              <button type="button" class="ball-btn" data-ball="2"><b>2</b><span>Runs</span></button>
+              <button type="button" class="ball-btn" data-ball="3"><b>3</b><span>Runs</span></button>
+              <button type="button" class="ball-btn is-four" data-ball="4"><b>4</b><span>Four</span></button>
+              <button type="button" class="ball-btn is-six" data-ball="6"><b>6</b><span>Six</span></button>
+              <button type="button" class="ball-btn is-wkt" data-ball="W"><b>W</b><span>Wicket</span></button>
             </div>
-            <div class="form-item span-2">
-              <label for="lo-bat2">Non-striker (end of over)</label>
-              <select id="lo-bat2"></select>
-            </div>
-            <div class="form-item span-4">
-              <label for="lo-bowler">Bowler (this over)</label>
-              <select id="lo-bowler"></select>
+            <div class="ball-pad-row extras-pad">
+              <button type="button" class="ball-btn is-extra" data-ball="Wd"><b>Wd</b><span>+1</span></button>
+              <button type="button" class="ball-btn is-extra" data-ball="Wd+4"><b>Wd+4</b><span>+5</span></button>
+              <button type="button" class="ball-btn is-extra" data-ball="Nb"><b>Nb</b><span>+1</span></button>
+              <button type="button" class="ball-btn is-extra" data-ball="Nb+4"><b>Nb+4</b><span>+5</span></button>
+              <button type="button" class="ball-btn is-extra" data-ball="Nb+6"><b>Nb+6</b><span>+7</span></button>
+              <button type="button" class="ball-btn is-wkt-alt" data-ball="W+1"><b>W+1</b><span>Run out</span></button>
+              <button type="button" class="ball-btn is-extra" data-ball="Lb"><b>B/Lb</b><span>+1</span></button>
             </div>
           </div>
-          <div class="live-submit-row">
-            <button type="button" id="btn-add-over" class="btn-primary">Record Over 1 &amp; Predict</button>
-            <span class="note" id="live-form-hint"></span>
-          </div>
+          <p class="hint" id="live-form-hint" style="margin-top:8px">Tap any delivery button above to log the ball. Strike rotates automatically on odd runs and at the end of every 6-ball over.</p>
         </div>
 
         <div class="chart-box" style="margin-top:16px">
-          <svg id="live-worm" role="img" aria-label="Live match win probability by over" viewBox="0 0 760 360"></svg>
+          <svg id="live-worm" role="img" aria-label="Live ball-by-ball win probability trajectory" viewBox="0 0 760 360"></svg>
         </div>
-        <p class="hint">Red ticks on the bottom edge mark wickets. Dashed step line shows the simple run-rate rule.</p>
+        <p class="hint">Plots every legal delivery. Red ticks on the bottom edge mark wickets; dashed step line shows the simple run-rate rule.</p>
       </div>
 
       <div class="state" aria-live="polite" id="live-state"></div>
@@ -172,10 +190,10 @@
           <tr>
             <th scope="col">Over</th>
             <th scope="col">Bowler</th>
-            <th scope="col">This over</th>
+            <th scope="col">Deliveries</th>
+            <th scope="col">Over Runs</th>
             <th scope="col">Score</th>
             <th scope="col">Batters at crease</th>
-            <th scope="col">Last 3 overs</th>
             <th scope="col">Required rate</th>
             <th scope="col">Run-rate rule</th>
             <th scope="col">Model win chance</th>
@@ -193,12 +211,12 @@
     <div class="section-head">
       <span class="kicker">Instantaneous What-If Sandbox</span>
       <h2 id="whatif-h">Scenario Simulator</h2>
-      <p class="intro">Configure any target, over, score, and wicket count to get an instant chase win probability and inspect the key drivers.</p>
+      <p class="intro">Configure any target, ball of the innings, score, and wicket count to get an instant chase win probability and inspect the key drivers.</p>
     </div>
     <div class="whatif">
       <div class="card-panel" id="wi-controls">
         <div class="field"><div class="row"><label for="wi-target">Target</label><output id="o-target"></output></div><input type="range" id="wi-target"></div>
-        <div class="field"><div class="row"><label for="wi-over">Overs completed</label><output id="o-over"></output></div><input type="range" id="wi-over" min="1" max="19" value="10"></div>
+        <div class="field"><div class="row"><label for="wi-balls">Balls bowled (overs)</label><output id="o-balls"></output></div><input type="range" id="wi-balls" min="1" max="119" value="60"></div>
         <div class="field"><div class="row"><label for="wi-runs">Runs scored</label><output id="o-runs"></output></div><input type="range" id="wi-runs"></div>
         <div class="field"><div class="row"><label for="wi-wkts">Wickets lost</label><output id="o-wkts"></output></div><input type="range" id="wi-wkts" min="0" max="9" value="3"></div>
         <p class="note" id="wi-note"></p>
@@ -211,7 +229,7 @@
 
 <footer>
   <div class="wrap" id="footer">
-    <p>IPL 2027 Chase Win Probability Predictor &middot; Historical IPL ball-by-ball data from <a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet (CC BY 4.0)</a>.</p>
+    <p>IPL 2027 Ball-by-Ball Chase Win Probability Predictor &middot; Historical IPL ball-by-ball data from <a href="https://cricsheet.org/" target="_blank" rel="noopener">Cricsheet (CC BY 4.0)</a>.</p>
   </div>
 </footer>
 
